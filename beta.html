@@ -634,6 +634,12 @@ dialog{max-width:calc(100vw - 20px);overscroll-behavior:contain}
 #log124 .fishgrid .pic101{height:100px;border-radius:8px;width:100%}
 #log124 .mark{position:absolute;top:8px;right:8px;border:2px solid #ffe292;border-radius:50%;background:#05294e;color:#ffe292;width:24px;height:24px;z-index:2}
 #log124 .sale{position:sticky;top:0;z-index:5;background:#082e55;padding:8px;border-radius:10px}
+#log124 .stock{gap:6px;flex-wrap:wrap;padding:8px}
+#log124 .stock button{min-height:40px;padding:6px 10px}
+#log124 .stock .pick{text-align:left;flex:1 1 130px}
+#log124 .stock b{min-width:2em;text-align:center}
+#log124 .stock button:disabled{opacity:.45}
+#log124 [data-score]{flex:1 1 105px;white-space:nowrap}
 #log124 .current{outline:2px solid #ffd06b}
 #stage .avatar124{position:absolute;z-index:35;padding:0;border:.15cqw solid #ffd372!important;border-radius:50%!important;aspect-ratio:1;background:#09244a center/cover no-repeat!important;overflow:hidden;pointer-events:auto}
 #stage .avatar124 img{width:100%;height:100%;display:block;border-radius:50%}
@@ -752,7 +758,7 @@ function auth(create=false,transfer=false){
  '<div role="alert"></div><button class="primary wide" type="submit">移轉至雲端</button><button type="button" class="wide">取消並返回設定</button></section></form>':
  '<h2>海物語 · '+(reg?'建立角色':'釣手登入')+'</h2><form><section><div class="line"><button type="button" aria-pressed="'+!reg+'">登入</button><button type="button" aria-pressed="'+reg+'">註冊</button></div>'+
  (reg?'<div class="faces">'+['男生','女生'].map((v,i)=>'<label>'+pic(i)+'<span><input type="radio" name="gender" value="'+i+'" required> '+v+'</span></label>').join('')+'</div><label><input name="copy" type="checkbox"> 複製訪客進度到新帳號</label>':'<div class="faces">'+faces.map((f,i)=>pic(i)).join('')+'</div>')+
- '<small>雲端進度可跨裝置。舊玩家請先在原手機選「移轉本機帳號」。訪客只存本機。請使用遊戲專用密碼。</small></section><section>'+(reg?'':'<select name="mode" aria-label="登入方式" style="border:1px solid #66a3d4;color:white;background:#103b65;border-radius:8px;width:100%;font-size:16px;padding:6px;margin-bottom:5px"><option value="cloud">雲端登入</option><option value="move">移轉本機帳號</option><option value="local">本機登入</option></select>')+'<label>帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="2–12 個中文字、英數或底線"></label><label>密碼<input required name="pw" type="password" autocomplete="'+(reg?'new':'current')+'-password" minlength="8" maxlength="128" placeholder="至少 8 個字元"></label>'+
+ '<small>雲端進度可跨裝置。舊玩家請先在原手機選「移轉本機帳號」。訪客只存本機。請使用遊戲專用密碼。'+(reg?'點空白處返回登入。':'點空白處以訪客進入。')+'</small></section><section>'+(reg?'':'<select name="mode" aria-label="登入方式" style="border:1px solid #66a3d4;color:white;background:#103b65;border-radius:8px;width:100%;font-size:16px;padding:6px;margin-bottom:5px"><option value="cloud">雲端登入</option><option value="move">移轉本機帳號</option><option value="local">本機登入</option></select>')+'<label>帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="2–12 個中文字、英數或底線"></label><label>密碼<input required name="pw" type="password" autocomplete="'+(reg?'new':'current')+'-password" minlength="8" maxlength="128" placeholder="至少 8 個字元"></label>'+
  (reg?'':'<label class="remember"><input type="checkbox" name="remember" aria-describedby="rememberHint">記住帳號密碼</label><small id="rememberHint">密碼由瀏覽器管理，請勿在共用裝置勾選。</small>')+
  '<div role="alert"></div><button class="primary wide" type="submit">'+(reg?'建立雲端帳號':'登入遊戲')+'</button><button type="button" class="wide">以訪客繼續</button></section></form>';
  const form=gate.querySelector('form'),buttons=form.querySelectorAll('button'),err=form.querySelector('[role=alert]');
@@ -898,7 +904,7 @@ settings=function(){
 const origCast=castLine;castLine=function(){const before=state;origCast();if(before==='idle'&&state==='wait'){daily().casts++;save()}};
 const origFinish=finish;finish=function(ok){if(ok&&!isTrash){const d=daily();d.fish++;if(!d.places.includes(s.region))d.places.push(s.region)}origFinish(ok)};
 async function cloudBoard(box,kind){
- const c=cloud,unit=[' kg',' 尾',' 種'][kind];
+ const c=cloud,unit=[' kg',' 尾',' 種',' 級'][kind];
  try{
   if(c.conflict)throw Error('conflict');
   if(c.next||c.running)await flush();
@@ -922,7 +928,7 @@ async function cloudBoard(box,kind){
  }catch(e){box.textContent=c.conflict?'雲端進度已更新，請重新登入。':'暫時無法讀取排行榜，請檢查網路並重新整理。'}
 }
 function showCloudBoard(html){
- html+='<small>雲端玩家可看到你的公開暱稱和成績。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>'+
+ html+='<small>雲端玩家可看到你的公開暱稱和成績。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種','玩家等級'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>'+
  '<div class="line"><button id="nickBtn">設定公開暱稱</button><button id="boardReload">重新整理</button></div>'+
  '<form id="rankForm" hidden><label>公開暱稱<input maxlength="12" placeholder="留空使用釣手代號" style="padding:7px;width:100%;font-size:16px"></label><small>2–12 個中文字、英數或底線，請勿填入帳號或個資。</small><button class="primary">儲存</button><span role="status"></span></form><div id="boardList" aria-live="polite">讀取成績中…</div>';
  panel('雲端排行榜',html);
@@ -956,21 +962,80 @@ function book(t=0){
  }else if(cloud){showCloudBoard(html)}else{
  const rows=[];for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){const a=read(key);if(a&&valid.test(a.name)&&a.data)rows.push(a)}
  const guest=user?read('oceanBeta119'):s;if(guest)rows.push({name:'訪客',data:guest,guest:true});
- const score=a=>[heavy(a.data),total(a.data),count(a.data)][metric];
+ const score=a=>[heavy(a.data),total(a.data),count(a.data),Number(a.data.lv)||1][metric];
  rows.sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name));
- html+='<small>此處僅顯示本機紀錄。請使用雲端登入查看其他玩家的排名。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>';
- let pos=0;html+=rows.map((a,i)=>{if(!i||score(a)!==score(rows[i-1]))pos=i+1;return '<div class="entry '+((a.guest?!user:a.name===user?.name)?'current':'')+'"><b>'+pos+'</b>'+pic(a.gender)+'<span class="grow">'+a.name+'</span><b>'+score(a)+[' kg',' 尾',' 種'][metric]+'</b></div>'}).join('');
+ html+='<small>此處僅顯示本機紀錄。請使用雲端登入查看其他玩家的排名。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種','玩家等級'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>';
+ let pos=0;html+=rows.map((a,i)=>{if(!i||score(a)!==score(rows[i-1]))pos=i+1;return '<div class="entry '+((a.guest?!user:a.name===user?.name)?'current':'')+'"><b>'+pos+'</b>'+pic(a.gender)+'<span class="grow">'+a.name+'</span><b>'+score(a)+[' kg',' 尾',' 種',' 級'][metric]+'</b></div>'}).join('');
  panel('本機排行榜',html);log.querySelectorAll('[data-score]').forEach(b=>b.onclick=()=>{metric=+b.dataset.score;book(2)})
  }
  log.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>book(+b.dataset.tab))
 }
 setInterval(()=>{if(mode==='book'&&log.open&&tab===0&&fmt.format(new Date())!==lastDate)book(0)},1000);
 tasks=()=>book(0);const oldExtra=extra;extra=n=>n==='成就'?book(1):['排行','活動','排行榜'].includes(n)?book(2):oldExtra(n);
+const recyclingPrice=5;
+const recycleIcons={'寶特瓶':'🧴','鐵罐':'🥫','塑膠袋':'🛍️','廢棄魚線':'🧵','破舊漁網':'🕸️','玻璃瓶':'🍾','生鏽鐵片':'🔩'};
+function recyclePanel(){
+ const items=Object.keys(recycleIcons).filter(k=>Number.isSafeInteger(s.materials?.[k])&&s.materials[k]>0)
+ .map(k=>({key:k,max:s.materials[k],qty:0}));
+ const count=()=>items.reduce((n,r)=>n+r.qty,0);
+ panel('回收物 · '+s.gold.toLocaleString()+' 金幣',
+ '<div class="line"><button id="fishTab">魚獲</button><button aria-pressed="true">回收物</button></div>'+
+ '<div class="line sale"><button id="allRecycle">全選</button><span class="grow" id="recycleSum" aria-live="polite"></span><button id="sellRecycle" class="primary">出售選取</button></div>'+
+ (items.length?'<small>每件 '+recyclingPrice+' 金幣。點選種類可選取整組，用 − 和 ＋ 調整件數。</small>'+
+ items.map(({key,max},i)=>'<div data-stock="'+i+'" class="entry stock"><button class="grow pick" aria-pressed="false">'+recycleIcons[key]+' '+key+' × '+max+'</button><button aria-label="減少'+key+'">−</button><b>0</b><button aria-label="增加'+key+'">＋</button></div>').join(''):'<p>目前沒有回收物。</p>'));
+ $('fishTab').onclick=()=>bag();
+ const lines=[...log.querySelectorAll('[data-stock]')];
+ const all=$('allRecycle'),sell=$('sellRecycle');
+ function update(){
+  lines.forEach((line,i)=>{
+   const {qty,max}=items[i],[pick,dec,inc]=line.querySelectorAll('button');
+   pick.setAttribute('aria-pressed',String(qty>0));
+   line.querySelector('b').textContent=qty;dec.disabled=qty===0;inc.disabled=qty===max
+  });
+  all.disabled=!items.length;all.textContent=items.length&&items.every(r=>r.qty===r.max)?'取消全選':'全選';
+  const n=count();sell.disabled=!n;$('recycleSum').textContent=n+' 件 · '+(n*recyclingPrice).toLocaleString()+' 金幣'
+ }
+ lines.forEach((line,i)=>{
+  const r=items[i],[pick,dec,inc]=line.querySelectorAll('button');
+  pick.onclick=()=>{r.qty=r.qty?0:r.max;update()};
+  dec.onclick=()=>{r.qty=Math.max(0,r.qty-1);update()};
+  inc.onclick=()=>{r.qty=Math.min(r.max,r.qty+1);update()}
+ });
+ all.onclick=()=>{const clear=items.every(r=>r.qty===r.max);items.forEach(r=>r.qty=clear?0:r.max);update()};
+ sell.onclick=()=>{
+  const n=count(),amount=n*recyclingPrice;
+  if(!n||!sell.isConnected)return;
+  const selected=items.filter(r=>r.qty);
+  if(!confirm('確定出售以下回收物？\n'+selected.map(r=>r.key+' × '+r.qty).join('、')+'\n共 '+n+' 件，獲得 '+amount+' 金幣。'))return;
+  if(selected.some(r=>!(s.materials[r.key]>=r.qty)))return recyclePanel();
+  sell.disabled=true;
+  for(const r of selected){s.materials[r.key]-=r.qty;if(!s.materials[r.key])delete s.materials[r.key]}
+  s.gold+=amount;render();save();recyclePanel()
+ };
+ update()
+}
+function dismissOnTap(dialog){
+ let down;
+ dialog.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]},true);
+ dialog.addEventListener('click',e=>{
+  if(!dialog.open||e.defaultPrevented||!e.isTrusted||e.target.closest('button,a,input,select,textarea,label,summary,[onclick],[role="button"],[tabindex],[contenteditable],.stock,.sale'))return;
+  if(e.detail&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>10)return;
+  if(!window.getSelection()?.isCollapsed)return;
+  if(dialog===gate){
+   if(busy)return;
+   if(gate.querySelector('[name="mode"]')){start(s,null);gate.replaceChildren()}
+   else if(reg)auth(false);
+   else gate.dispatchEvent(new Event('cancel',{cancelable:true}));
+  }else dialog.close()
+ })
+}
+[gate,log,$('modal'),$('result8')].forEach(dismissOnTap);
 bag=function(){
  mode='bag';auto=false;chosen.clear();
  function draw(){
  const rows=s.bag.slice();
- panel('魚獲背包 · '+rows.length+' 尾','<div class="line sale"><button id="all124">全選</button><span class="grow" id="sum124"></span><button class="primary" id="sell124">出售選取</button></div>'+(rows.length?'<div class="fishgrid">'+rows.map((f,i)=>'<button data-row="'+i+'" aria-pressed="false">'+pic101(f.name,f.color||0)+'<span class="mark"></span><b>'+colors[f.color||0]+f.name+'</b><small>'+f.w+' kg · '+(f.length||'—')+' cm</small>'+f.price+' 金幣</button>').join('')+'</div>':'<p>背包裡還沒有魚獲。</p>')+'<h3>回收材料</h3>'+(Object.entries(s.materials||{}).map(([n,q])=>n+' × '+q).join('　')||'尚無材料'));
+ panel('魚獲背包 · '+rows.length+' 尾','<div class="line"><button aria-pressed="true">魚獲</button><button id="stockTab">回收物（'+Object.values(s.materials||{}).reduce((a,b)=>a+b,0)+'）</button></div><div class="line sale"><button id="all124">全選</button><span class="grow" id="sum124"></span><button class="primary" id="sell124">出售選取</button></div>'+(rows.length?'<div class="fishgrid">'+rows.map((f,i)=>'<button data-row="'+i+'" aria-pressed="false">'+pic101(f.name,f.color||0)+'<span class="mark"></span><b>'+colors[f.color||0]+f.name+'</b><small>'+f.w+' kg · '+(f.length||'—')+' cm</small>'+f.price+' 金幣</button>').join('')+'</div>':'<p>背包裡還沒有魚獲。</p>'));
+ $('stockTab').onclick=()=>{chosen.clear();recyclePanel()};
  const sum=()=>[...chosen].reduce((n,f)=>n+f.price,0);
  const buttons=log.querySelectorAll('[data-row]');
  function update(){
