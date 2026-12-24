@@ -1114,7 +1114,30 @@ window.addEventListener('online',flush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cloud)flush()});
 window.addEventListener('beforeunload',e=>{if(cloud?.next&&!cloud.conflict){e.preventDefault();e.returnValue=''}});
 const oldSave=save;
-save=function(){if(cloud)return enqueue();if(!user)return oldSave();try{localStorage.setItem(prefix+user.name.toLowerCase(),JSON.stringify({...user,data:s}))}catch{alert('無法儲存進度，請確認瀏覽器儲存空間。')}};
+const guestKey='oceanBeta119';
+function guestChanged(){
+ try{return read(guestKey)?.guestGeneration!==s.guestGeneration}catch{return false}
+}
+let warnedGuest=false;
+function saveGuest(){
+ if(!guestChanged())return oldSave();
+ if(!warnedGuest){warnedGuest=true;alert('訪客進度已在其他分頁移轉，請重新整理後再遊玩。')}
+}
+function finishGuestMove(record,draftKey){
+ let draft=record.guestSource?record:null;
+ try{
+  if(!draft&&record.data.guestTransfer)draft=read(draftKey);
+  if(draft?.guestSource&&draft.data.guestTransfer&&record.data.guestTransfer===draft.data.guestTransfer){
+   if(localStorage.getItem(guestKey)===draft.guestSource){
+    localStorage.setItem(guestKey,JSON.stringify({...fresh(),guestGeneration:draft.data.guestTransfer}))
+   }else if(read(guestKey)?.guestGeneration!==draft.data.guestTransfer){
+    alert('移轉已完成，但本機訪客存檔已有變動，已保留新的進度。')
+   }
+  }
+  localStorage.removeItem(draftKey)
+ }catch{if(draft?.guestSource)alert('帳號已儲存，但訪客重設未確認，請檢查瀏覽器儲存空間後重新登入。')}
+}
+save=function(){if(cloud)return enqueue();if(!user)return saveGuest();try{localStorage.setItem(prefix+user.name.toLowerCase(),JSON.stringify({...user,data:s}))}catch{alert('無法儲存進度，請確認瀏覽器儲存空間。')}};
 const pic=gender=>'<img alt="'+(gender?'女生':'男生')+'" src="'+faces[gender?1:0]+'">';
 for(const id of ['home87','hud91']){const b=document.createElement('button');b.className='avatar124';b.ariaLabel='玩家帳號';b.onclick=profile;$(id).append(b)}
 function identity(){
@@ -1143,8 +1166,8 @@ function auth(create=false,transfer=false){
  '<section><label>本機帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="原裝置上的帳號"></label><label>本機密碼<input required name="pw" type="password" autocomplete="current-password" minlength="8" maxlength="128"></label>'+
  '<div role="alert"></div><button class="primary wide" type="submit">移轉至雲端</button><button type="button" class="wide">取消並返回設定</button></section></form>':
  '<h2>海物語 · '+(reg?'建立角色':'釣手登入')+'</h2><form><section><div class="line"><button type="button" aria-pressed="'+!reg+'">登入</button><button type="button" aria-pressed="'+reg+'">註冊</button></div>'+
- (reg?'<div class="faces">'+['男生','女生'].map((v,i)=>'<label>'+pic(i)+'<span><input type="radio" name="gender" value="'+i+'" required> '+v+'</span></label>').join('')+'</div><label><input name="copy" type="checkbox"> 複製訪客進度到新帳號</label>':'')+
- (reg?'<small>請使用遊戲專用密碼，雲端進度可跨裝置。</small>':'')+'</section><section>'+(reg?'':'<select name="mode" aria-label="登入方式" style="border:1px solid #66a3d4;color:white;background:#103b65;border-radius:8px;width:100%;font-size:16px;padding:6px;margin-bottom:5px"><option value="cloud">雲端登入</option><option value="move">移轉本機帳號</option><option value="local">本機登入</option></select>')+'<label>帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="2–12 個中文字、英數或底線"></label><label>密碼<input required name="pw" type="password" autocomplete="'+(reg?'new':'current')+'-password" minlength="8" maxlength="128" placeholder="至少 8 個字元"></label>'+
+ (reg?'<div class="faces">'+['男生','女生'].map((v,i)=>'<label>'+pic(i)+'<span><input type="radio" name="gender" value="'+i+'" required> '+v+'</span></label>').join('')+'</div><label><input name="copy" type="checkbox"> 移轉訪客進度到新帳號</label>':'')+
+ (reg?'<small>勾選後，移轉成功才會將本機訪客重設為 Lv.1。</small>':'')+'</section><section>'+(reg?'':'<select name="mode" aria-label="登入方式" style="border:1px solid #66a3d4;color:white;background:#103b65;border-radius:8px;width:100%;font-size:16px;padding:6px;margin-bottom:5px"><option value="cloud">雲端登入</option><option value="move">移轉本機帳號</option><option value="local">本機登入</option></select>')+'<label>帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="2–12 個中文字、英數或底線"></label><label>密碼<input required name="pw" type="password" autocomplete="'+(reg?'new':'current')+'-password" minlength="8" maxlength="128" placeholder="至少 8 個字元"></label>'+
  (reg?'':'<label class="remember"><input type="checkbox" name="remember" aria-describedby="rememberHint">記住帳號密碼</label><small id="rememberHint">密碼由瀏覽器管理，請勿在共用裝置勾選。</small>')+
  '<div role="alert"></div><button class="primary wide" type="submit">'+(reg?'建立雲端帳號':'登入遊戲')+'</button><button type="button" class="wide">以訪客繼續</button></section></form>';
  const form=gate.querySelector('form'),buttons=form.querySelectorAll('button'),err=form.querySelector('[role=alert]');
@@ -1195,7 +1218,15 @@ function auth(create=false,transfer=false){
   const draftKey='os-beta-draft:'+n.toLowerCase();
   if(createCloud){
    if(reg){
-    record={name:n,gender:Number(fields.get('gender')),data:fields.has('copy')?structuredClone(s):fresh()};
+    record={name:n,gender:Number(fields.get('gender')),data:fresh()};
+    if(fields.has('copy')){
+     if(guestChanged()){err.textContent='訪客進度已移轉，請重新整理。';return}
+     record.guestSource=localStorage.getItem(guestKey);
+     if(!record.guestSource){err.textContent='無法讀取訪客存檔，請確認瀏覽器允許儲存資料。';return}
+     record.data=JSON.parse(record.guestSource);
+     delete record.data.guestGeneration;
+     record.data.guestTransfer=crypto.randomUUID()
+    }
    }
    try{await api('/functions/v1/ocean-register',{name:n,password})}
    catch(e){
@@ -1229,7 +1260,7 @@ function auth(create=false,transfer=false){
    c.version=await writeCloud(c,record.data);
    if(c.version!==1)throw Error('save_conflict')
   }
-  try{localStorage.removeItem(draftKey)}catch{}
+  finishGuestMove(record,draftKey);
   c.name=record.name;c.gender=record.gender;c.last=JSON.stringify(record.data);
   let cached;try{cached=read(pending(c))}catch{}
   if(cached?.version===c.version&&cached.progress!==c.last&&confirm('上次在此裝置有未同步的進度，是否繼續並上傳？'))record.data=JSON.parse(cached.progress);
