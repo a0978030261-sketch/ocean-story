@@ -1,0 +1,12 @@
+{
+  "name": "海物語",
+  "short_name": "海物語",
+  "lang": "zh-Hant",
+  "id": "./mobile.html",
+  "scope": "./",
+  "start_url": "./mobile.html?app=ios2",
+  "display": "standalone",
+  "background_color": "#020b13",
+  "theme_color": "#020b13",
+  "icons": [{"src":"./ocean-icon.png","sizes":"256x256","type":"image/png","purpose":"any"}]
+}
