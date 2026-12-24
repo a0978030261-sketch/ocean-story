@@ -227,7 +227,7 @@ let tab104=0,notice104='';
 function consume103(){let i=s.active104;if(s.stock104[i]>0)s.stock104[i]--;s.bait=s.stock104[i]||0;}
 function img104(t,i){let k=gear104[t][3]+([3,5].includes(t)?0:i);return `<img src="${gearArt104[k]}" alt="${gear104[t][1][i]}">`}
 function level104(t,i){return (t===1?[1,5,10,20,30,50]:[1,5,10,20,30])[i]}
-function shop104(t=tab104){if(state!=='idle'){say('請先完成本次釣魚');return}tab104=t;let a=gear104[t],i=s.tiers104[t]||0,j=i+1;let html=$('keeper115').innerHTML+`<h2>釣具商店</h2><p>金幣 ${s.gold.toLocaleString()} · Lv.${s.lv}</p><div class="tabs104">${gear104.map((v,k)=>`<button class="${k===t?'sel104':''}" onclick="shop104(${k})">${v[0]}</button>`).join('')}</div><p class="notice104">${notice104}</p>`;
+function shop104(t=tab104){if(state!=='idle'){say('請先完成本次釣魚');return}tab104=t;let a=gear104[t],i=s.tiers104[t]||0,j=i+1;let html=$('keeper115').innerHTML+`<h2>釣具商店</h2><p>金幣 ${s.gold.toLocaleString()} · Lv.${s.lv}</p><div class="tabs104"><button onclick="decorShop125()">水族箱裝飾</button>${gear104.map((v,k)=>`<button class="${k===t?'sel104':''}" onclick="shop104(${k})">${v[0]}</button>`).join('')}</div><p class="notice104">${notice104}</p>`;
 if(t===1){
  const fee=repairCost125();
  html+=rodPanel125();
@@ -1566,6 +1566,47 @@ function reef125(){
  Array.from({length:20},(_,i)=>'<i style="left:'+((i*37)%96+2)+'%;width:'+(3+i%7)+'px;animation-delay:-'+(i*2.38)+'s;animation-duration:'+(5+i%6)+'s"></i>').join('')
 }
 $('homeTank125').onclick=()=>tank125(myTank125(),name(),true,0,'home');
+const ornaments=[
+ ['pearl','月光珍珠',100,21,13,'<path fill="#ca72ac" d="M50 88Q-8 48 20 39Q20 24 35 30Q49 11 64 30Q82 24 81 41Q107 50 50 88Z"/><path stroke="#ffcdc9" fill="none" d="M21 41L50 83L35 31M65 31L50 83L80 43"/><circle fill="#b3faff" cx="50" cy="63" r="19"/><circle fill="white" stroke="none" cx="46" cy="58" r="12"/><path fill="#ff999b" d="M9 69Q50 87 91 69Q72 106 32 94Z"/>'],
+ ['arch','海底石拱門',350,74,19,'<path fill="#497da1" d="M4 95L9 55L23 32L45 21L75 29L94 52L99 95H75Q73 49 50 50Q26 48 27 95Z"/><path stroke="#63efbd" stroke-width="7" fill="none" d="M11 56L24 32L44 21L74 29L90 49"/><path d="M13 54L32 61M40 25L43 50M69 30L62 53M89 57L71 65" fill="none"/><path stroke="#ff886b" stroke-width="6" fill="none" d="M81 95L75 68M78 82L90 70"/>'],
+ ['chest','沉船寶箱',600,57,14,'<path fill="#98432a" stroke="#ffbc36" stroke-width="5" d="M16 61Q1 15 41 19H65Q92 21 84 61Z"/><path fill="#341a31" d="M18 55L19 33H80V55Z"/>'+Array.from({length:18},(_,i)=>'<circle fill="#ffde45" stroke="#e98809" cx="'+(20+i*27%61)+'" cy="'+(56-i*7%15)+'" r="6"/>').join('')+'<path fill="#b6552f" stroke="#ffbf4c" stroke-width="5" d="M10 57H90L85 92H15ZM25 59V90M74 59V90"/><rect x="42" y="56" width="16" height="17" fill="#ffe269"/>'],
+ ['castle','潮汐城堡',1200,39,21,'<path fill="#c7b7fb" d="M31 80V30H69V80ZM10 92V55H36V65H64V55H90V92Z"/><path fill="#654ad1" stroke="#e8b461" d="M24 31L50 1L76 31ZM4 55L22 29L41 55ZM59 55L78 29L96 55Z"/><path fill="#35366f" d="M41 93V80Q50 64 59 80V93ZM46 52V40H54V52ZM19 74V63H26V74ZM74 74V63H81V74Z"/>']
+];
+function ornament(a){return '<svg viewBox="0 0 100 100" aria-hidden="true" stroke="#143859" stroke-width="2" stroke-linejoin="round">'+a[5]+'</svg>'}
+function decorShop(){
+ if(state!=='idle')return;
+ const inv=s.decor125??={};
+ const modal=$('modal');
+ $('content').innerHTML='<h2>水族箱裝飾 · '+s.gold+' 金幣</h2><p>購買後直接擺放，收起後可免費再擺放。</p><div class="aqGoods">'+ornaments.map((a,i)=>'<article>'+ornament(a)+'<b>'+a[1]+'</b><button data-orn="'+i+'" '+(inv[a[0]]==null&&s.gold<a[2]?'disabled':'')+'>'+(inv[a[0]]==null?'購買 '+a[2]:inv[a[0]]?'收起':'擺放')+'</button></article>').join('')+'</div><p><button onclick="shop104(0)">返回商城</button> <button id="seeDecor">查看水族箱</button></p>';
+ modal.classList.add('shop104');if(!modal.open)modal.showModal();modal.scrollTop=0;
+ $('seeDecor').onclick=()=>{modal.close();tank125(myTank125(),name(),true,0,'home')};
+ modal.querySelectorAll('[data-orn]').forEach(b=>b.onclick=()=>{
+  if(!b.isConnected||cloud?.conflict||state!=='idle')return;
+  const [key,label,cost]=ornaments[+b.dataset.orn];
+  if(inv[key]==null){if(s.gold<cost)return;s.gold-=cost;inv[key]=1}
+  else inv[key]=1-inv[key];
+  syncTank125();decorShop()
+ })
+}
+window.decorShop125=decorShop;
+function tankLikes(owner,mine){
+ const b=$('aqHeart'),c=cloud;if(!c)return;
+ let liked=false;
+ async function update(value){
+  b.disabled=true;
+  try{
+   if(c.running)await c.running;
+   if(!b.isConnected||c!==cloud)return;
+   if(c.session.expires_at<Date.now()/1000+90)c.session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:c.session.refresh_token});
+   const r=await api('/rest/v1/rpc/ocean_tank_heart',{p_nickname:mine?null:owner,p_like:value},c.session.access_token);
+   if(!Number.isInteger(r?.total))throw Error();
+   liked=r.liked;b.textContent=(mine||liked?'♥ ':'♡ ')+r.total;
+   if(!mine)b.setAttribute('aria-pressed',String(liked));
+   b.disabled=mine;b.onclick=()=>update(!liked)
+  }catch{b.textContent='重試';b.disabled=false;b.onclick=()=>update(null)}
+ }
+ update(null)
+}
 function myTank125(){return s.tank125??=[]}
 function syncTank125(){
  render();
@@ -1576,12 +1617,12 @@ function syncTank125(){
 // Cross-sections of the fish are textured on both sides. At a turn the
 // near flank occludes the far one, including the trailing hinges.
 function tankBody(img,species){
- const W=224,H=Math.max(8,Math.round(W*img.naturalHeight/img.naturalWidth));
+ const W=152,H=Math.max(8,Math.round(W*img.naturalHeight/img.naturalWidth));
  const skin=document.createElement('canvas');skin.width=W;skin.height=H;
  const pix=skin.getContext('2d',{willReadFrequently:true});
  pix.drawImage(img,0,0,W,H);
  const tex=pix.getImageData(0,0,W,H).data;
- const N=32,step=(W-1)/N,B=W+54;
+ const N=32,step=(W-1)/N,B=W+38;
  const out=document.createElement('canvas');out.width=B;out.height=H;
  const ctx=out.getContext('2d'),frame=ctx.createImageData(B,H),rgba=frame.data;
  const depth=new Float32Array(B),x=new Float32Array(N+1),z=x.slice(),sn=x.slice(),cs=x.slice();
@@ -1612,7 +1653,7 @@ function tankBody(img,species){
    depth.fill(-1000);
    const rib=ribs[y],base=y*B,src=y*W;
    const v=y/H,light=1.03-.16*v+.12*Math.exp(-110*(v-glint)**2);
-   for(const side of [-1,1]){
+   for(const side of [cs[0]>0?1:-1]){
     let x0=x[0]-center-side*sn[0]*rib[0],z0=z[0]+side*cs[0]*rib[0];
     for(let j=1;j<=N;j++){
      const x1=x[j]-center-side*sn[j]*rib[j],z1=z[j]+side*cs[j]*rib[j];
@@ -1637,75 +1678,68 @@ function tankBody(img,species){
  return {out,paint,ratio:H/W}
 }
 function swimTank125(buttons,group){
- if(!buttons.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const scene=buttons[0].parentElement,started=performance.now();
+ if(!buttons.length)return;
+ const scene=buttons[0].parentElement,start=performance.now(),count=buttons.length,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const school=Array.from(buttons,(b,i)=>{
-  const img=b.querySelector('img'),n=group[i].name;
-  const phase=[.42,2.04,3.14][i%3]+(i>=3?Math.PI:0);
-  const obj={b,img,n,phase,rush:-10,freeze:false,model:null};
-  b.addEventListener('pointerdown',()=>obj.freeze=true);
-  for(const ev of ['pointerup','pointercancel','pointerleave','click'])b.addEventListener(ev,()=>obj.freeze=false);
-  b.addEventListener('click',()=>obj.rush=(performance.now()-started)/1000);
-  return obj
+  const o={b,img:b.querySelector('img'),n:group[i].name,rush:-10};
+  b.classList.add('freeSwim');
+  b.onpointerdown=()=>o.freeze=true;
+  b.onpointerup=b.onpointercancel=b.onpointerleave=()=>o.freeze=false;
+  b.addEventListener('click',()=>{o.freeze=false;o.rush=(performance.now()-start)/1000});
+  return o
  });
- let last=-100;
+ let last=-100,turn=0;
  function frame(now){
   if(!scene.isConnected||!log.open)return;
   requestAnimationFrame(frame);
-  if(document.hidden||now-last<33)return;
+  if(document.hidden||now-last<(still?300:32))return;
   last=now;
-  const t=(now-started)/1000,w=scene.clientWidth,h=scene.clientHeight;
+  const t=still?0:(now-start)/1000,w=scene.clientWidth,h=scene.clientHeight;
   if(w<10||h<10)return;
-  const lanes=Math.min(3,school.length);
+  const top=w<601?99:54,space=Math.max(70,h-top-52),cols=Math.ceil(Math.sqrt(count*w/(space*1.6))),rows=Math.ceil(count/cols);
+  const len=Math.min(185,w*.15,space*.43,Math.sqrt(w*space*.61/count));
   school.forEach((o,i)=>{
    if(o.freeze)return;
    const {img,b,n}=o;
-   if(img&&img.naturalWidth&&img.src!==o.src){
-    o.src=img.src;
-    try{
-     const model=tankBody(img,n);o.model?.out.remove();o.model=model;
-     b.append(model.out);img.style.display='none'
-    }catch{}
-   }
-   const lane=i%lanes,pair=i>=lanes;
+   const phase=i*2.399+.87,pace=.215+.092*Math.sin(i*57.1+1);
+   const q=phase+t*pace+.09*Math.sin(t*.81+i*2);
+   const near=Math.sin(q),face=near>0?1:-1;
    const boost=Math.max(0,1-(t-o.rush)/1.4);
-   const pace=[.39,.31,.35][lane];
-   const q=o.phase+t*pace+.15*Math.sin(t*.87+i*2);
-   const heading=lag=>Math.atan2(.21*Math.cos(q-lag*pace),Math.sin(q-lag*pace));
-   const near=Math.sin(q),size=1+.085*near;
+   const length=len*(.98+.09*near+.07*Math.sin(i*13.9));
    const ratio=o.model?.ratio||.61;
-   const length=Math.min(w*(school.length===1?.31:school.length<4?.216:.164),h*(school.length===1?.55:.345)/ratio,178)*size;
-   const x=w/2+Math.cos(q)*(w*.46-length*.57);
-   const y=h*(.47+((lane+.5)/lanes-.5)*.79+.045*Math.sin(t*.92+i*2.6)+(pair?.047:-.026));
-   const pitch=.07*Math.sin(t*.92+i*2.6)*Math.sin(q)+.024*Math.sin(t*2.3+i);
-   const bw=length*(o.model?1.24:1),bh=length*ratio;
-   if(o.model)o.model.paint(heading,t*(n==='白帶魚'?6:7.4+i*.71)+i*2.7+Math.sin(boost*Math.PI)*.7,.78+.18*Math.cos(t*.87+i*2)+boost*.42+.22*(1-Math.abs(near)),t+i);
-   b.classList.add('freeSwim');
+   const x=still?(i%cols+.5)*w/cols:w/2+Math.cos(q)*(w*.48-length*.62);
+   const y=top+space*(still?(Math.floor(i/cols)+.5)/rows:.5+.28*Math.sin(phase*1.67+t*(.21+.03*Math.cos(i)))+.087*Math.sin(i*3.5+t*.64));
+   const pitch=still?0:.11*Math.cos(phase*1.67+t*.21)*near+.16*Math.cos(q)**9;
+   if(count<=42&&img&&img.naturalWidth&&img.src!==o.src){
+    o.src=img.src;
+    try{const m=tankBody(img,n);o.model?.out.remove();o.model=m;b.append(m.out);img.style.display='none'}catch{}
+   }
+   const bw=length*(o.model?1.25:1),bh=length*ratio;
+   if(o.model&&(!o.ready||(!still&&(i+turn)%Math.ceil(count/10)===0))){
+    const angle=.11+.49*Math.pow(Math.abs(Math.cos(q)),14);
+    o.model.paint(lag=>face>0?angle+lag*.16:Math.PI-angle-lag*.16,t*(5.5+i%6*.54)+phase,.71+.16*Math.sin(t+i)+boost*.36,t+i);
+    o.ready=true
+   }
    b.style.width=bw+'px';b.style.height=bh+'px';
-   b.style.transform='translate3d('+(x-bw/2)+'px,'+(y-bh/2)+'px,0) rotate('+pitch+'rad)';
-   b.style.zIndex=String(12+Math.round(near*8));
-   b.style.opacity=String(.92+.08*near)
-  })
+   b.style.transform='translate3d('+(x-bw/2)+'px,'+(y-bh/2)+'px,0) rotate('+pitch+'rad)'+(o.model?'':' scaleX('+face+')');
+   b.style.zIndex=String(12+Math.round(near*8));b.style.opacity=String(.91+.09*near)
+  });turn++
  }
- requestAnimationFrame(frame)
+ frame(start)
 }
 function tank125(items,owner,mine,page=0,fromBoard=false){
  mode='tank';chosen.clear();
- const pages=Math.max(1,Math.ceil(items.length/6));
- page=Math.max(0,Math.min(pages-1,page));
- const offset=page*6,group=items.slice(offset,offset+6),cols=group.length<2?1:group.length===2||group.length===4?2:3;
- const tiles=group.map((f,i)=>'<button class="tankFish" data-fish="'+i+'" aria-label="查看第 '+(offset+i+1)+' 尾魚" style="--delay:-'+(i*1.73)+'s;--period:'+(8+i%3*2)+'s">'+fishArt8(f.name,f.color||0)+'</button>').join('');
- panel('水族箱 · '+items.length+' 尾',
- '<div class="tankNav"><button id="tankBack">'+(fromBoard==='home'?'前往背包':fromBoard?'返回排行榜':'返回背包')+'</button><strong id="tankOwner"></strong>'+(pages>1?'<button id="tankPrev">‹</button><small>'+(page+1)+' / '+pages+'</small><button id="tankNext">›</button>':'')+'</div>'+
- '<div class="tankScene" style="--cols:'+cols+';--rows:'+Math.max(1,Math.ceil(group.length/cols))+'">'+reef125()+(tiles||'<b>'+(mine?'從背包選擇魚獲，放入水族箱':'這位釣手還沒有展示魚獲')+'</b>')+'</div>'+
- '<div id="tankDetail" aria-live="polite"></div><small id="tankStatus">'+(mine?(cloud?'其他雲端玩家可從排行榜參觀。':'僅本機可見，移轉至雲端後可公開展示。'):'點選魚查看魚種、重量和長度。')+'</small>');
- $('tankOwner').textContent=owner+' 的水族箱';
+ const group=items,offset=0;
+ const tiles=group.map((f,i)=>'<button class="tankFish" aria-label="查看第 '+(i+1)+' 尾魚">'+fishArt8(f.name,f.color||0)+'</button>').join('');
+ const decor=ornaments.filter(a=>mine?s.decor125?.[a[0]]===1:items.decor?.includes(a[0])).map(a=>'<div class="ornament" style="left:'+a[3]+'%;width:min('+a[4]+'vw,'+a[4]*1.5+'dvh)">'+ornament(a)+'</div>').join('');
+ panel('水族箱','<div class="tankNav"><strong id="tankOwner"></strong>'+(cloud?'<button id="aqHeart" disabled aria-label="'+(mine?'收到的愛心':'愛心')+'">♡ …</button>':'')+(mine?'<button id="aqShop">裝飾</button>':'')+'<button id="tankBack">'+(fromBoard===true?'排行榜':'背包')+'</button></div>'+
+ '<div class="tankScene">'+reef125()+decor+(tiles||'<b>'+(mine?'從背包選擇魚獲，放入水族箱':'這位釣手還沒有展示魚獲')+'</b>')+'</div><div id="tankDetail" aria-live="polite"></div><small id="tankStatus"></small>');
+ $('tankOwner').textContent=owner+' 的水族箱 · '+items.length+' 尾';
+ log.querySelector('.tankNav').append($('back124'));
  $('tankBack').onclick=()=>fromBoard===true?book(2):bag();
- const change=p=>tank125(items,owner,mine,p,fromBoard);
- if(pages>1){
-  $('tankPrev').disabled=page===0;$('tankNext').disabled=page===pages-1;
-  $('tankPrev').onclick=()=>change(page-1);$('tankNext').onclick=()=>change(page+1)
- }
+ if(mine)$('aqShop').onclick=()=>{log.close();decorShop()};
+ tankLikes(owner,mine);
+ const change=()=>tank125(items,owner,mine,0,fromBoard);
  const buttons=log.querySelectorAll('.tankFish');
  function chooseFish(i){
   const f=group[i];
@@ -1732,10 +1766,10 @@ async function visit125(row,b){
  try{
   if(c.running)await c.running;
   if(c.session.expires_at<Date.now()/1000+90)c.session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:c.session.refresh_token});
-  const list=await api('/rest/v1/rpc/ocean_aquarium',{p_nickname:row.nickname},c.session.access_token);
+  const display=await api('/rest/v1/rpc/ocean_tank_display',{p_nickname:row.nickname},c.session.access_token);
   if(!b.isConnected||!log.open||cloud!==c)return;
-  if(!Array.isArray(list))throw Error('missing');
-  tank125(list.filter(f=>tankNames.has(f.name)&&Number.isFinite(f.w)&&Number.isInteger(f.color)&&f.color>=0&&f.color<5),row.nickname,false,0,true)
+  const list=display?.fish;if(!Array.isArray(list))throw Error('missing');
+  tank125(Object.assign(list.filter(f=>tankNames.has(f.name)&&Number.isFinite(f.w)&&Number.isInteger(f.color)&&f.color>=0&&f.color<5),{decor:display.decor}),row.nickname,false,0,true)
  }catch{b.disabled=false;b.textContent='重新參觀';b.title='無法讀取水族箱，請重新整理排行榜'}
 }
 async function cloudBoard(box,kind){
@@ -2002,4 +2036,24 @@ identity();auth();document.documentElement.classList.add('oceanReady');
 @media(max-height:480px){#log124:has(.tankScene) .line,#log124 .tankNav,#tankDetail{margin:3px 0}#log124:has(.tankScene) button:not(.tankFish){padding:5px 9px}.tankScene{height:49dvh;padding:1% 5% 4%}}
 @media(max-width:500px){#log124 .entry:has(.visitTank){gap:5px;padding:7px}#log124 button.visitTank{font-size:13px;padding:6px}#log124 #tankOwner{font-size:13px}.tankScene{height:32dvh}}
 .fix125 progress{flex:1;min-width:60px;accent-color:#43eac1}
+#log124:has(.tankScene){position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden}
+#log124 .tankScene{position:absolute;inset:0;height:100%;border:0;border-radius:0;padding:0;display:flex;justify-content:center;background:radial-gradient(ellipse at 44% -10%,#ecfff9,#22d6df 23%,transparent 62%),linear-gradient(#188ebb,#096aa6 50%,#03335d 82%,#011e38)}
+#log124:has(.tankScene)>.line{display:none}
+#log124 .tankNav,#log124:has(.tankScene) #tankDetail{position:absolute;left:0;right:0;z-index:2;flex-wrap:nowrap;margin:0;padding:8px max(env(safe-area-inset-right),12px) 16px max(env(safe-area-inset-left),12px);gap:7px;background:linear-gradient(#00254ee8,transparent);text-shadow:0 1px 4px #001b36}
+#log124 .tankNav{top:0;padding-top:max(env(safe-area-inset-top),8px)}
+#log124 .tankNav button,#log124 #tankDetail button{min-height:36px;white-space:nowrap}
+#log124 #tankOwner{color:white;text-align:left;font-size:clamp(14px,2vw,22px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#log124 #aqHeart{color:#ff9cad!important;background:#271c49c9!important;border-color:#ffaed3;opacity:1;font-size:18px}
+#log124 #aqHeart[aria-pressed=true]{background:#ae2356!important;color:white!important}
+#log124:has(.tankScene) #tankDetail{bottom:0;padding-bottom:max(env(safe-area-inset-bottom),9px);padding-top:18px;background:linear-gradient(transparent,#001a39f5)}
+#tankStatus{position:absolute;bottom:18%;left:50%;transform:translateX(-50%);z-index:3;background:#002344de}
+.ornament{position:absolute;bottom:6%;transform:translateX(-50%);filter:drop-shadow(0 5px 3px #002143aa);pointer-events:none}
+.ornament svg{display:block;width:100%}
+#modal.shop104 .aqGoods{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.aqGoods article{background:#053057;border:1px solid #62d8fe;border-radius:14px;text-align:center;padding:8px 2px;color:white}
+.aqGoods svg{display:block;margin:auto;width:min(16vw,25vh,130px)}
+.aqGoods b{display:block;margin:6px auto}
+.aqGoods button:disabled{opacity:.55}
+#modal.shop104 .tabs104 button{flex:auto;padding-inline:6px!important}
+@media(max-width:600px){#modal.shop104 .aqGoods{grid-template-columns:repeat(2,1fr)}#log124 .tankNav{flex-wrap:wrap;justify-content:center}#log124 #tankOwner{flex-basis:100%;text-align:center}#log124 #tankDetail{font-size:13px}}
 </style></body></html>
