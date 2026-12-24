@@ -963,7 +963,7 @@ dialog{max-width:calc(100vw - 20px);overscroll-behavior:contain}
 #log124 .line h2,#log124 .grow{flex:1;margin:0}
 #log124 .entry{display:flex;align-items:center;gap:10px;background:#041f40aa;border-radius:12px;padding:12px;margin:9px 0}
 #log124 .entry img{width:42px;border-radius:50%}
-#log124 progress{accent-color:#38dbbc;display:block;width:100%;height:10px;margin:6px 0}
+#log124 .awardsNav{gap:5px}#log124 .awardsNav button{font-size:14px;padding:7px 8px;flex:auto;white-space:nowrap}#log124 .awardsNav b{display:inline-block;border-radius:12px;background:#a52e21;color:white;font-size:12px;min-width:1.5em;line-height:1.5}#log124 progress{accent-color:#38dbbc;display:block;width:100%;height:10px;margin:6px 0}
 #log124 .fishgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px;margin-top:10px}
 #log124 .fishgrid button{position:relative;padding:6px;font-size:14px;line-height:1.55}
 #log124 .fishgrid button[aria-pressed=true] small{color:#133351}
@@ -1339,19 +1339,37 @@ function showCloudBoard(html){
  };
  cloudBoard($('boardList'),metric)
 }
+let awardGroup=0;
+function awardGroups(){
+ const names=[...new Set(fish.flat())],caught=n=>s.records[n]>0;
+ const regionsDone=fish.filter(pool=>pool.every(caught)).length;
+ const group=(title,n,unit,label,levels)=>({title,n,unit,items:levels.map(([goal,gold,id])=>[label(goal),n,goal,gold,id])});
+ return [
+  group('海釣熟手',total(s),'尾魚',v=>v===1?'第一尾魚':'第 '+v+' 尾魚',[[1,100,0],[30,600,1],[50,1000,'catch:50'],[100,2000,'catch:100'],[150,3000,'catch:150']]),
+  group('圖鑑收藏家',names.filter(caught).length,'種魚',v=>'收集 '+v+' 種魚',[[1,100,'dex:1'],[5,500,'dex:5'],[10,1000,2],[15,1500,'dex:15'],[20,2000,'dex:20']]),
+  group('大魚獵人',heavy(s),'公斤（單尾最重）',v=>'單尾達 '+v+' 公斤',[[5,500,3],[10,1000,'kg:10'],[15,1500,'kg:15'],[20,2000,'kg:20'],[30,3000,'kg:30']]),
+  group('炫彩相遇',names.filter(n=>s.colors?.[n]?.[4]?.count>0).length,'種炫彩魚',v=>'收集 '+v+' 種炫彩魚',[[1,1500,4],[3,2000,'rainbow:3'],[5,2500,'rainbow:5'],[10,3000,'rainbow:10'],[15,4000,'rainbow:15']]),
+  group('全魚種收藏',regionsDone,'個地區已集齊',v=>v===fish.length?'集齊全台 '+names.length+' 種魚':'集齊 '+v+' 個地區的魚種',[[1,500,'area:1'],[3,1000,'area:3'],[5,1500,'area:5'],[7,2000,'area:7'],[fish.length,3000,5]])
+ ]
+}
 function book(t=0){
  auto=false;mode='book';tab=t;const d=daily();lastDate=d.date;s.awards124??=[];
  const tabs=['每日任務','成就','排行榜'];
  let html='<div class="line">'+tabs.map((x,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===t)+'">'+x+'</button>').join('')+'</div>';
  if(t<2){
- const caught=t?total(s):0;
- const items=t?[[1,100],[30,600],[50,1000],[100,2000],[150,3000]].map(([goal,reward])=>[goal===1?'第一尾魚':'第 '+goal+' 尾魚',caught,goal,reward]):[['拋竿 5 次',d.casts,5,100],['釣起 3 尾魚',d.fish,3,150],['在 2 個地區釣到魚',d.places.length,2,250]];
+ const groups=t?awardGroups():null,group=t?groups[awardGroup]:null;
+ const items=t?group.items:[['拋竿 5 次',d.casts,5,100],['釣起 3 尾魚',d.fish,3,150],['在 2 個地區釣到魚',d.places.length,2,250]];
  const claimed=t?s.awards124:d.claimed;
- // The old slots 0 and 1 were the same milestones. Slots 2–5 were unrelated.
- const claimId=i=>t&&i>=2?'catch:'+items[i][2]:i;
- html+='<small>'+(t?'累計釣獲 '+caught.toLocaleString()+' 尾魚，每個里程碑可領一次金幣。':'台灣時間每日午夜重置，請於當日領取。')+'</small>';
+ const claimId=i=>t?items[i][4]:i;
+ if(t){
+  html+='<div class="line awardsNav">'+groups.map((g,i)=>{
+   const ready=g.items.filter(([,n,max,,id])=>n>=max&&!claimed.includes(id)).length;
+   return '<button data-group="'+i+'" aria-pressed="'+(i===awardGroup)+'">'+g.title+(ready?' <b aria-label="可領取">'+ready+'</b>':'')+'</button>'
+  }).join('')+'</div><small>'+group.title+' · '+group.n.toLocaleString()+' '+group.unit+'　每階段限領一次</small>';
+ }else html+='<small>台灣時間每日午夜重置，請於當日領取。</small>';
  html+=items.map(([label,n,max,gold],i)=>'<div class="entry"><div class="grow"><b>'+label+'</b><progress value="'+n+'" max="'+max+'"></progress><small>'+Math.min(n,max)+' / '+max+'　·　'+gold.toLocaleString()+' 金幣</small></div><button data-claim="'+i+'" '+(n<max||claimed.includes(claimId(i))?'disabled':'class="primary"')+'>'+(claimed.includes(claimId(i))?'已領取':n<max?'進行中':'領取')+'</button></div>').join('');
  panel('釣手日誌 · '+s.gold.toLocaleString()+' 金幣',html);
+ log.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{awardGroup=+b.dataset.group;book(1)});
  log.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{const i=+b.dataset.claim,entry=items[i];if(!t&&daily()!==d)return book(t);if(entry[1]<entry[2]||claimed.includes(claimId(i)))return;const top=log.scrollTop;claimed.push(claimId(i));s.gold+=entry[3];render();book(t);log.scrollTop=top})
  }else if(cloud){showCloudBoard(html)}else{
  const rows=[];for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){const a=read(key);if(a&&valid.test(a.name)&&a.data)rows.push(a)}
