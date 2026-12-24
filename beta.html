@@ -16,7 +16,18 @@ const $=id=>document.getElementById(id), regions=['北部','中部','南部','�
  if(!Number.isFinite(s.rodHP125))s.rodHP125=s.broken?0:100;
  s.broken=s.rodHP125<=0;return s.rodHP125
 }
-function fix125(){s.rodHP125=100;s.broken=false;render();say('釣竿耐久度已恢復至 100%')}
+function repairCost125(){
+ const loss=100-Math.max(0,durability125());
+ return loss>0?50+50*Math.ceil(loss/20):0
+}
+function fix125(){
+ const fee=repairCost125();
+ if(!fee)return '釣竿耐久度已滿';
+ if(s.gold<fee)return '金幣不足，還差 '+(fee-s.gold)+' 金幣';
+ s.gold-=fee;s.rodHP125=100;s.broken=false;
+ const msg='已花費 '+fee+' 金幣，釣竿耐久度恢復至 100%';
+ render();say(msg);return msg
+}
 function castLine(){if(state!=='idle'||$('result8').open)return;if(!durability125()){auto=false;say('耐久 0%・點釣竿修理');return}if(!s.bait){say('魚餌不足，請到釣具商店');return}consume103();state='wait';castAt=performance.now();wait=[3,5,2,4,3,5,3,6,4,7][s.method]+Math.random()*3;say('等待魚訊…');$('bait').textContent=`魚餌 ${s.bait}`;save()}function hookFish(){if(state!=='bite')return;let now=performance.now(),z=judgeAt(now);if(z.n==='黑'){
  s.rodHP125=Math.max(0,durability125()-20);s.broken=s.rodHP125===0;
  if(s.broken){auto=false;$('auto').style.outline='none'}
@@ -74,7 +85,7 @@ function startJudge(){judgeZones=[['白','#eee',15,25],['綠','#24bd48',30,45],[
 function judgePos(now){return 100*(1-Math.abs((Math.max(0,now-judgeStart)/600)%2-1))}function judgeAt(now){let p=judgePos(now),sum=0;return judgeZones.find(z=>{sum+=z.w;return p<sum})||judgeZones[4]||{n:'白'}}
 function updateJudge(now){judgePanel.hidden=state!=='bite'&&state!=='judged';if(state==='bite'&&$('judgeNeedle'))$('judgeNeedle').style.left=judgePos(now)+'%';let active=state==='fight';$('v6meter').style.setProperty('visibility',active?'visible':'hidden','important');let p=active?Math.floor(100-hp):0;$('dist82').textContent='剩餘距離 '+(active?(hp*.28).toFixed(1)+' m':'—');$('pct82').textContent='收線進度 '+p+'%';$('bar82').value=p;}
 function rollJudge(n){const weights={綠:[60,30,8,1,.5,.5],黃:[40,30,18,6,3,3],紅:[20,30,23,13,7,7]}[n];let r=Math.random()*100;let i=weights.findIndex(w=>(r-=w)<0);isTrash=i===0;variant=Math.max(0,i-1);if(isTrash){let r=Math.random()*100;target=['寶特瓶','鐵罐','塑膠袋','廢棄魚線','破舊漁網','玻璃瓶','生鏽鐵片'][[30,25,20,10,8,5,2].findIndex(w=>(r-=w)<0)];catchWeight=.2;catchLength=0;}}
-function repairRod(){if(state==='idle'){fix125();$('modal').close()}}
+function repairRod(){shop104(1)}
 render();requestAnimationFrame(loop);
 </script><style>#fishUI #v6catchbase,#fishUI #catchInfo{display:none!important}#fishUI #progress82{position:absolute!important;left:51%!important;top:5%!important;width:47%!important;height:90%!important;background:none!important;border:0!important;padding:.15cqw!important;box-shadow:none!important;font-size:1.05cqw!important;text-align:left!important}#fishUI #v6meter{left:29%!important;top:75.7%!important;width:35%!important;height:10.8%!important;background:linear-gradient(#17232e,#070e16)!important;border:2px solid #c5a05b!important;border-radius:1cqw!important;overflow:hidden}#v6meter svg{left:1%;top:5%;width:49%;height:65%}.meterLabel{left:0;width:50%;bottom:5%;font-size:1.15cqw}</style><style>#stage{touch-action:manipulation}#judge82 .judgeTapHint{margin-top:.8cqw;color:#ffe0a0;font-size:1.5cqw;pointer-events:none}#judge82{pointer-events:none}</style><style>#result8{width:min(49vw,360px);max-width:90vw;max-height:85dvh;padding:9px;font-size:clamp(10px,2.8vmin,15px);overflow:auto;box-sizing:border-box}#result8 .fishPic8{height:min(21dvh,112px)}#result8 .fishPic8 svg{width:100%;height:100%}#judge82{border-radius:1.2cqw;box-shadow:0 0 1cqw #b68a45}#judgeTrack{border-radius:1cqw;overflow:visible}#judge82 .judgeTapHint{font-weight:bold}</style><style>
 #home87{display:none;position:absolute;inset:0;z-index:30;background:linear-gradient(110deg,#0878be,#063a85);overflow:hidden}#stage.home87 #home87{display:block}#stage.home87 #mapUI,#stage.home87 #mapArt{visibility:hidden}#home87 .hero{position:absolute;left:0;top:12%;width:62%;height:76%;object-fit:cover;border-radius:0 2cqw 2cqw 0}#home87 header{position:absolute;inset:0 0 auto;height:12%;display:flex;align-items:center;gap:2cqw;padding:1cqw 2cqw;background:#082b61;border-bottom:3px solid #ffcf54}#home87 header strong{font-size:3cqw;color:#ffdb62;text-shadow:2px 2px #071e4b}#home87 nav{position:absolute;left:65%;right:3%;top:16%;bottom:15%;display:grid;gap:1cqw}#home87 nav button{font-size:2.3cqw;border-radius:2cqw}#home87 footer{position:absolute;bottom:2%;left:2%;right:2%;display:flex;gap:1cqw}#home87 footer button{flex:1;font-size:1.5cqw}button:not(.hot):not(.v6hot),dialog,.panel{background:linear-gradient(#1766a6,#082c63);border-color:#f6c64e;border-radius:1cqw}#stage:not(.fishing){background:linear-gradient(135deg,#3dc8ef,#0754a3)}#v5side,#v5tools,#v5header,#v5go{background-image:none!important}#v5side .hot,#v5tools .hot,#v5header .hot,#v5go{background:linear-gradient(#1766a6,#082c63);border:1px solid #f6c64e;border-radius:.7cqw;color:white;font-size:1.2cqw}#v5side .hot:after,#v5tools .hot:after,#v5header .hot:after,#v5go:after{content:attr(aria-label)}#fishUI .v6hot{background:linear-gradient(#1766a6,#082c63);border:2px solid #f6c64e;border-radius:1cqw;color:white;font-size:1.3cqw}#fishUI .v6hot:after{content:attr(aria-label)}#cast span{display:none}#fishUI #methods button{color:white;background:linear-gradient(#1766a6,#082c63);border:1px solid #f6c64e}#rod87{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#stage.fishing #rod87{display:block}#stage.fishing #stats{z-index:4}#stage.fishing #oceanFX{z-index:1}#fishUI{z-index:3}#stage.fishing #bait{z-index:4}
@@ -198,7 +209,10 @@ function consume103(){let i=s.active104;if(s.stock104[i]>0)s.stock104[i]--;s.bai
 function img104(t,i){let k=gear104[t][3]+([3,5].includes(t)?0:i);return `<img src="${gearArt104[k]}" alt="${gear104[t][1][i]}">`}
 function level104(t,i){return (t===1?[1,5,10,20,30,50]:[1,5,10,20,30])[i]}
 function shop104(t=tab104){if(state!=='idle'){say('請先完成本次釣魚');return}tab104=t;let a=gear104[t],i=s.tiers104[t]||0,j=i+1;let html=$('keeper115').innerHTML+`<h2>釣具商店</h2><p>金幣 ${s.gold.toLocaleString()} · Lv.${s.lv}</p><div class="tabs104">${gear104.map((v,k)=>`<button class="${k===t?'sel104':''}" onclick="shop104(${k})">${v[0]}</button>`).join('')}</div><p class="notice104">${notice104}</p>`;
-if(t===1)html+=`<div class="fix125"><strong>釣竿耐久度 ${durability125()}%</strong><progress value="${s.rodHP125}" max="100"></progress><button ${s.rodHP125===100?'disabled':''} onclick="repair104()">免費修理</button></div><small>揚竿命中黑色扣 20%，歸零需修理才能拋竿。</small>`;
+if(t===1){
+ const fee=repairCost125();
+ html+=`<div class="fix125"><strong>釣竿耐久度 ${s.rodHP125}%</strong><progress value="${s.rodHP125}" max="100"></progress><button ${!fee||s.gold<fee?'disabled':''} onclick="repair104()">${fee?'修理至 100%｜'+fee+' 金幣':'耐久度已滿'}</button>${s.gold<fee?'<span>還差 '+(fee-s.gold)+' 金幣</span>':''}</div><small>揚竿命中黑色扣 20% 耐久。修理費 100 金幣起，每多損失 20% 加收 50 金幣。</small>`;
+}
 if(!t){html+=`<div class="goods104">${a[1].map((n,k)=>`<article>${img104(t,k)}<b>${n}</b><small>${a[4][k]}<br>庫存 ${s.stock104[k]||0}</small><button onclick="buy104(${k})">購買30個 · ${a[2][k]}</button><button ${s.active104===k?'disabled':''} onclick="equip104(${k})">${s.active104===k?'使用中':'使用'}</button></article>`).join('')}</div>`}
 else {html+=`<div class="compare104"><article><small>目前裝備</small>${img104(t,i)}<b>${a[1][i]}${t===1?' +'+s.gear:''}</b><small>${a[4][i]}</small></article><article><small>下一階裝備</small>${j<a[1].length?`${img104(t,j)}<b>${a[1][j]}${t===1?' +'+s.gear:''}</b><small>${a[4][j]}<br>需要 Lv.${level104(t,j)} · ${a[2][j].toLocaleString()} 金幣</small><button ${s.lv<level104(t,j)||s.gold<a[2][j]?'disabled':''} onclick="advance104(${t},${j})">確認進階</button>`:'已達最高階'}</article></div><p>進階路線：${a[1].join(' → ')}</p>`;if(t===1)html+=`<button onclick="strength104()">強化 +1（300金幣）</button>`;}
 $('content').innerHTML=html+'<p><button onclick="$(\'modal\').close()">返回</button></p>';$('modal').classList.add('shop104');if(!$('modal').open)$('modal').showModal();notice104='';}
@@ -206,7 +220,7 @@ function buy104(i){if(state!=='idle'||tab104!==0||!$('modal').open)return;let p=
 function equip104(i){if(state!=='idle'||!$('modal').open)return;s.active104=i;s.bait=s.stock104[i];render();shop104(0)}
 function advance104(t,j){if(state!=='idle'||!$('modal').open||tab104!==t||t<1||t>5||j!==s.tiers104[t]+1)return;let a=gear104[t];if(j>=a[1].length||s.lv<level104(t,j)||s.gold<a[2][j])return;s.gold-=a[2][j];s.tiers104[t]=j;notice104='進階成功！';render();shop104(t)}
 function strength104(){if(state!=='idle'||!$('modal').open||tab104!==1)return;if(s.gold>=300){s.gold-=300;s.gear++;render()}else notice104='金幣不足';shop104(1)}
-function repair104(){if(state!=='idle'||tab104!==1||!$('modal').open)return;fix125();notice104='釣竿耐久度已恢復至 100%';shop104(1)}
+function repair104(){if(state!=='idle'||tab104!==1||!$('modal').open)return;notice104=fix125();shop104(1)}
 shop=()=>shop104(0);buy=()=>shop104(0);upgrade=()=>shop104(1);
 $('modal').addEventListener('close',()=>$('modal').classList.remove('shop104'));
 document.querySelectorAll('[aria-label="釣具"]').forEach(b=>b.onclick=()=>shop104(1));
