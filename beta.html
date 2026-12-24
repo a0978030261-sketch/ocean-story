@@ -1573,22 +1573,109 @@ const ornaments=[
  ['castle','潮汐城堡',1200,39,21,'<path fill="#c7b7fb" d="M31 80V30H69V80ZM10 92V55H36V65H64V55H90V92Z"/><path fill="#654ad1" stroke="#e8b461" d="M24 31L50 1L76 31ZM4 55L22 29L41 55ZM59 55L78 29L96 55Z"/><path fill="#35366f" d="M41 93V80Q50 64 59 80V93ZM46 52V40H54V52ZM19 74V63H26V74ZM74 74V63H81V74Z"/>']
 ];
 function ornament(a){return '<svg viewBox="0 0 100 100" aria-hidden="true" stroke="#143859" stroke-width="2" stroke-linejoin="round">'+a[5]+'</svg>'}
-function decorShop(){
+const walls=[['sea','蔚藍海岸',0],['lagoon','日光珊瑚灣',1500],['palace','月影龍宮',3000]];
+function oldRoom(keys){
+ return ornaments.filter(a=>keys?.includes(a[0])).map(([k,,,x])=>({k,x,y:80,z:1}))
+}
+function room(){
+ if(!s.room){
+  const old=s.decor125||{};
+  s.room={stock:Object.fromEntries(ornaments.map(([k])=>[k,old[k]==null?0:1])),placed:oldRoom(Object.keys(old).filter(k=>old[k]===1)),owned:['sea'],wall:'sea'}
+ }
+ return s.room
+}
+function wallStyle(k){
+ return walls.slice(1).some(a=>a[0]===k)?'background-image:url(aq-'+k+'.webp);background-size:cover;background-position:center':''
+}
+function clamp(x,l,h){return Math.min(h,Math.max(l,x))}
+function positionItem(el,p){
+ const a=ornaments.find(a=>a[0]===p.k),w=a[4]*clamp(p.z,.6,1.6);
+ el.style.cssText='width:min('+w+'vw,'+w*1.45+'dvh);left:'+clamp(p.x,4,96)+'%;top:'+clamp(p.y,6,94)+'%;bottom:auto;transform:translate(-50%,-50%)'
+}
+function furnish(scene,r,edit){
+ if(wallStyle(r.wall)){
+  scene.style.cssText=wallStyle(r.wall);
+  scene.classList.add('painted')
+ }
+ r.placed.forEach((p,i)=>{
+  const a=ornaments.find(a=>a[0]===p.k);if(!a)return;
+  const el=document.createElement('div');el.className='ornament';el.innerHTML=ornament(a);
+  positionItem(el,p);scene.append(el);if(edit)edit(el,i,a)
+ })
+}
+function decorShop(wallTab=false){
  if(state!=='idle')return;
- const inv=s.decor125??={};
- const modal=$('modal');
- $('content').innerHTML='<h2>水族箱裝飾 · '+s.gold+' 金幣</h2><p>購買後直接擺放，收起後可免費再擺放。</p><div class="aqGoods">'+ornaments.map((a,i)=>'<article>'+ornament(a)+'<b>'+a[1]+'</b><button data-orn="'+i+'" '+(inv[a[0]]==null&&s.gold<a[2]?'disabled':'')+'>'+(inv[a[0]]==null?'購買 '+a[2]:inv[a[0]]?'收起':'擺放')+'</button></article>').join('')+'</div><p><button onclick="shop104(0)">返回商城</button> <button id="seeDecor">查看水族箱</button></p>';
+ const r=room(),modal=$('modal'),box=$('content');
+ function openTank(){modal.close();tank125(myTank125(),name(),true,0,'home')}
+ box.innerHTML='<div class="roomStore"><header><button id="stockRoom">裝飾</button><button id="bgRoom">背景</button><b>'+s.gold.toLocaleString()+' 金幣</b><button id="layoutRoom">布置</button><button id="seeDecor">水族箱</button></header><div class="aqGoods '+(wallTab?'wallGoods':'')+'">'+(wallTab?walls:ornaments).map((a,i)=>{
+  const [k,label,price]=a,owned=wallTab&&r.owned.includes(k);
+  return '<article>'+(wallTab?'<button class="viewRoom" data-look="'+i+'" style="'+wallStyle(k)+'"><span>預覽</span></button>':ornament(a))+'<b>'+label+'</b>'+(wallTab?'':'<small>持有 '+r.stock[k]+' 件</small>')+'<button data-orn="'+i+'" '+((owned?r.wall===k:s.gold<price)?'disabled':'')+'>'+(owned?(r.wall===k?'使用中':'使用'):'購買 '+price)+'</button></article>'
+ }).join('')+'</div><p>'+(wallTab?'購買後立即套用，已擁有的背景可免費切換。':'可重複購買，點「布置」從庫存放入水族箱。')+'</p><button onclick="shop104(0)">返回商城</button></div>';
  modal.classList.add('shop104');if(!modal.open)modal.showModal();modal.scrollTop=0;
- $('seeDecor').onclick=()=>{modal.close();tank125(myTank125(),name(),true,0,'home')};
- modal.querySelectorAll('[data-orn]').forEach(b=>b.onclick=()=>{
+ $(wallTab?'bgRoom':'stockRoom').classList.add('sel104');
+ $('stockRoom').onclick=()=>decorShop(false);$('bgRoom').onclick=()=>decorShop(true);
+ $('seeDecor').onclick=openTank;$('layoutRoom').onclick=()=>{modal.close();layoutRoom125()};
+ box.querySelectorAll('[data-look]').forEach(b=>b.onclick=()=>{
+  modal.close();const a=walls[+b.dataset.look];
+  panel('預覽','<div class="tankScene">'+reef125()+'</div><div class="tankNav"><strong id="tankOwner">預覽 · '+a[1]+'</strong><button id="endLook">返回商城</button></div>');
+  furnish(log.querySelector('.tankScene'),{placed:r.placed,wall:a[0]});
+  $('endLook').onclick=()=>{log.close();decorShop(true)}
+ });
+ box.querySelectorAll('[data-orn]').forEach(b=>b.onclick=()=>{
   if(!b.isConnected||cloud?.conflict||state!=='idle')return;
-  const [key,label,cost]=ornaments[+b.dataset.orn];
-  if(inv[key]==null){if(s.gold<cost)return;s.gold-=cost;inv[key]=1}
-  else inv[key]=1-inv[key];
-  syncTank125();decorShop()
+  const [k,label,cost]=(wallTab?walls:ornaments)[+b.dataset.orn];
+  if(!wallTab||!r.owned.includes(k)){
+   if(s.gold<cost)return;
+   s.gold-=cost;if(wallTab)r.owned.push(k);else r.stock[k]++
+  }
+  if(wallTab)r.wall=k;
+  syncTank125();decorShop(wallTab)
  })
 }
 window.decorShop125=decorShop;
+function layoutRoom125(){
+ const r=room(),draft={wall:r.wall,placed:r.placed.map(p=>({...p}))};let pick=-1;
+ function leave(){tank125(myTank125(),name(),true,0,'home')}
+ panel('布置','<div class="tankScene arranging">'+reef125()+'</div><div class="tankNav"><strong id="tankOwner">拖曳物品布置</strong><button id="lessRoom">縮小</button><button id="moreRoom">放大</button><button id="stowRoom">收起</button><button id="undoRoom">取消</button><button id="doneRoom" class="primary">儲存</button></div><div id="tankDetail" class="itemTray"></div>');
+ const scene=log.querySelector('.tankScene');
+ $('undoRoom').onclick=leave;
+ $('doneRoom').onclick=()=>{
+  if(cloud?.conflict){$('tankOwner').textContent='進度衝突，請重新登入';return}
+  r.placed=draft.placed;leave();syncTank125()
+ };
+ function choose(i){
+  pick=i;scene.querySelectorAll('.ornament').forEach((el,j)=>el.classList.toggle('chosenRoom',j===i));
+  const p=draft.placed[i];
+  $('lessRoom').disabled=!p||p.z<=.6;$('moreRoom').disabled=!p||p.z>=1.6;$('stowRoom').disabled=!p
+ }
+ function draw(){
+  scene.querySelectorAll('.ornament').forEach(el=>el.remove());
+  furnish(scene,draft,(el,i,a)=>{
+   const p=draft.placed[i];el.setAttribute('aria-label',a[1]);
+   el.onpointerdown=e=>{
+    e.preventDefault();choose(i);el.setPointerCapture(e.pointerId);
+    const rect=scene.getBoundingClientRect(),x=p.x,y=p.y;
+    el.onpointermove=v=>{
+     if(!el.hasPointerCapture(v.pointerId))return;
+     p.x=clamp(x+100*(v.clientX-e.clientX)/rect.width,6,94);
+     p.y=clamp(y+100*(v.clientY-e.clientY)/rect.height,Math.max(12,100*log.querySelector('.tankNav').offsetHeight/rect.height),Math.min(92,100-4700/rect.height));
+     positionItem(el,p)
+    };
+    el.onlostpointercapture=()=>el.onpointermove=null
+   }
+  });
+  const tray=$('tankDetail');tray.replaceChildren();
+  for(const [k,label] of ornaments){
+   const left=r.stock[k]-draft.placed.filter(p=>p.k===k).length;
+   const b=document.createElement('button');b.textContent=label+' ×'+left;b.disabled=left<=0;
+   b.onclick=()=>{if(!b.isConnected)return;pick=draft.placed.length;draft.placed.push({k,x:28+(pick*17)%48,y:54+(pick*11)%22,z:1});draw()};tray.append(b)
+  }
+  choose(pick)
+ }
+ $('stowRoom').onclick=()=>{if(pick>=0){draft.placed.splice(pick,1);pick=-1;draw()}};
+ for(const [id,step] of [['lessRoom',-.1],['moreRoom',.1]])$(id).onclick=()=>{const p=draft.placed[pick];if(p){p.z=clamp(Math.round((p.z+step)*10)/10,.6,1.6);draw()}};
+ draw()
+}
 function tankLikes(owner,mine){
  const b=$('aqHeart'),c=cloud;if(!c)return;
  let liked=false;
@@ -1731,13 +1818,15 @@ function tank125(items,owner,mine,page=0,fromBoard=false){
  mode='tank';chosen.clear();
  const group=items,offset=0;
  const tiles=group.map((f,i)=>'<button class="tankFish" aria-label="查看第 '+(i+1)+' 尾魚">'+fishArt8(f.name,f.color||0)+'</button>').join('');
- const decor=ornaments.filter(a=>mine?s.decor125?.[a[0]]===1:items.decor?.includes(a[0])).map(a=>'<div class="ornament" style="left:'+a[3]+'%;width:min('+a[4]+'vw,'+a[4]*1.5+'dvh)">'+ornament(a)+'</div>').join('');
- panel('水族箱','<div class="tankNav"><strong id="tankOwner"></strong>'+(cloud?'<button id="aqHeart" disabled aria-label="'+(mine?'收到的愛心':'愛心')+'">♡ …</button>':'')+(mine?'<button id="aqShop">裝飾</button>':'')+'<button id="tankBack">'+(fromBoard===true?'排行榜':'背包')+'</button></div>'+
+ const decor='';
+ panel('水族箱','<div class="tankNav"><strong id="tankOwner"></strong>'+(cloud?'<button id="aqHeart" disabled aria-label="'+(mine?'收到的愛心':'愛心')+'">♡ …</button>':'')+(mine?'<button id="aqEdit">布置</button><button id="aqShop">商城</button>':'')+'<button id="tankBack">'+(fromBoard===true?'排行榜':'背包')+'</button></div>'+
  '<div class="tankScene">'+reef125()+decor+(tiles||'<b>'+(mine?'從背包選擇魚獲，放入水族箱':'這位釣手還沒有展示魚獲')+'</b>')+'</div><div id="tankDetail" aria-live="polite"></div><small id="tankStatus"></small>');
  $('tankOwner').textContent=owner+' 的水族箱 · '+items.length+' 尾';
  log.querySelector('.tankNav').append($('back124'));
  $('tankBack').onclick=()=>fromBoard===true?book(2):bag();
  if(mine)$('aqShop').onclick=()=>{log.close();decorShop()};
+ furnish(log.querySelector('.tankScene'),mine?room():{placed:items.placed??oldRoom(items.decor),wall:items.wall});
+ if(mine)$('aqEdit').onclick=layoutRoom125;
  tankLikes(owner,mine);
  const change=()=>tank125(items,owner,mine,0,fromBoard);
  const buttons=log.querySelectorAll('.tankFish');
@@ -1769,11 +1858,11 @@ async function visit125(row,b){
   const display=await api('/rest/v1/rpc/ocean_tank_display',{p_nickname:row.nickname},c.session.access_token);
   if(!b.isConnected||!log.open||cloud!==c)return;
   const list=display?.fish;if(!Array.isArray(list))throw Error('missing');
-  tank125(Object.assign(list.filter(f=>tankNames.has(f.name)&&Number.isFinite(f.w)&&Number.isInteger(f.color)&&f.color>=0&&f.color<5),{decor:display.decor}),row.nickname,false,0,true)
+  tank125(Object.assign(list.filter(f=>tankNames.has(f.name)&&Number.isFinite(f.w)&&Number.isInteger(f.color)&&f.color>=0&&f.color<5),{decor:display.decor,placed:display.placed,wall:display.wall}),row.nickname,false,0,true)
  }catch{b.disabled=false;b.textContent='重新參觀';b.title='無法讀取水族箱，請重新整理排行榜'}
 }
 async function cloudBoard(box,kind){
- const c=cloud,unit=[' kg',' 尾',' 種',' 級'][kind];
+ const c=cloud,unit=[' kg',' 尾',' 種',' 級',' ♥'][kind];
  try{
   if(c.conflict)throw Error('conflict');
   if(c.next||c.running)await flush();
@@ -1802,7 +1891,7 @@ async function cloudBoard(box,kind){
  }catch(e){box.textContent=c.conflict?'雲端進度已更新，請重新登入。':'暫時無法讀取排行榜，請檢查網路並重新整理。'}
 }
 function showCloudBoard(html){
- html+='<small>排行榜公開顯示暱稱與成績，改名不影響登入帳號。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種','玩家等級'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>'+
+ html+='<small>排行榜公開顯示暱稱與成績，改名不影響登入帳號。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種','玩家等級','水族箱愛心'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>'+
  '<div class="line"><button id="nickBtn">更改排行榜暱稱</button><button id="boardReload">重新整理</button></div>'+
  '<form id="rankForm" hidden><label>公開暱稱<input autocomplete="off" maxlength="12" placeholder="留空使用釣手代號" style="padding:7px;width:100%;font-size:16px"></label><small>2～12 個中文字、英數或底線。全服不可重名，英文不分大小寫。留空恢復釣手代號。</small><button class="primary">儲存</button><span role="status"></span></form><div id="boardList" aria-live="polite">讀取成績中…</div>';
  panel('雲端排行榜',html);
@@ -2036,6 +2125,20 @@ identity();auth();document.documentElement.classList.add('oceanReady');
 @media(max-height:480px){#log124:has(.tankScene) .line,#log124 .tankNav,#tankDetail{margin:3px 0}#log124:has(.tankScene) button:not(.tankFish){padding:5px 9px}.tankScene{height:49dvh;padding:1% 5% 4%}}
 @media(max-width:500px){#log124 .entry:has(.visitTank){gap:5px;padding:7px}#log124 button.visitTank{font-size:13px;padding:6px}#log124 #tankOwner{font-size:13px}.tankScene{height:32dvh}}
 .fix125 progress{flex:1;min-width:60px;accent-color:#43eac1}
+.tankScene.painted .reef,.tankScene.painted:before{display:none}
+.tankScene.arranging .ornament{pointer-events:auto;touch-action:none;cursor:grab;user-select:none}
+.chosenRoom{outline:2px dashed #fff293;border-radius:15%;z-index:1}
+#log124 #tankDetail.itemTray{justify-content:center;flex-wrap:wrap;gap:4px}
+#log124 .itemTray button,#log124 .tankNav button{padding:6px 8px;font-size:14px}
+#log124 .itemTray button:disabled,.arranging+.tankNav button:disabled{opacity:.55}
+.roomStore header{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.roomStore header b{flex:1;min-width:90px}
+.roomStore small{display:block;margin-bottom:5px}
+#modal.shop104 .roomStore .wallGoods{grid-template-columns:repeat(3,1fr)}
+#modal.shop104 .roomStore button.viewRoom{width:100%;aspect-ratio:16/9;border:0;background:linear-gradient(#2ed9ed,#033c73);display:flex;align-items:end;justify-content:end;box-shadow:none;padding:4px}
+.viewRoom span{color:white;background:#072448cd;border-radius:8px;padding:4px 8px;font-size:13px}
+@media(max-width:600px){#modal.shop104 .roomStore .wallGoods{grid-template-columns:1fr}.roomStore header b{order:-1;flex-basis:100%}.roomStore header button{padding:6px!important}}
+@media(orientation:portrait){#log124 .tankScene.painted{background-position:77% center!important}}
 #log124:has(.tankScene){position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden}
 #log124 .tankScene{position:absolute;inset:0;height:100%;border:0;border-radius:0;padding:0;display:flex;justify-content:center;background:radial-gradient(ellipse at 44% -10%,#ecfff9,#22d6df 23%,transparent 62%),linear-gradient(#188ebb,#096aa6 50%,#03335d 82%,#011e38)}
 #log124:has(.tankScene)>.line{display:none}
