@@ -1536,6 +1536,83 @@ const origFinish=finish;finish=function(ok){if(ok&&!isTrash){const d=daily();d.f
  origFinish(ok);
  if(bonus){cheers125.add(name(),target);if(cloud)flush()}
 };
+const tankNames=new Set(fish.flat());
+function reef125(){
+ let decor='';
+ for(let i=0;i<32;i++){
+  const x=(i*113)%760,y=296+12*Math.sin(i*32),r=12+i%6*4;
+  decor+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+r*.71+'" fill="'+['#285e7b','#174767','#0b3655'][i%3]+'"/>'
+ }
+ for(const [x,h,d] of [[0,140,1],[36,82,1],[110,44,-1],[550,40,1],[715,98,-1],[760,166,-1],[275,28,1]]){
+  decor+='<g transform="translate('+x+' 310) scale('+d+' 1)">';
+  for(let i=0;i<9;i++){
+   const y=-h*(.6+.4*Math.cos(i*11));
+   decor+='<path transform="rotate('+(i*10-28)+')" fill="'+['#087682','#00a591','#41cfa7','#0b5368'][i%4]+'" d="M0 0 Q-18 '+y*.48+' 4 '+y+' Q2 '+y*.56+' 11 0Z"/>'
+  }
+  decor+='</g>'
+ }
+ for(const [x,y,k] of [[57,298,.76],[672,303,1],[460,308,.44],[180,307,.4]]){
+  decor+='<g transform="translate('+x+' '+y+') scale('+k+')" fill="none" stroke="#ff936e" stroke-width="7" stroke-linecap="round"><path d="M0 0Q-6-35 3-62M0-18Q-24-24-23-45M-2-30Q21-34 18-54M-21-33L-35-40M12-37L30-45M1-47L-9-56"/></g>'
+ }
+ return '<svg class="reef" aria-hidden="true" viewBox="0 0 760 310" preserveAspectRatio="none"><path d="M0 245Q170 300 340 278T760 233V310H0Z" fill="#116281"/><path d="M0 280Q200 250 415 287T760 257V310H0Z" fill="#3094a2"/>'+decor+'</svg>'+
+ Array.from({length:20},(_,i)=>'<i style="left:'+((i*37)%96+2)+'%;width:'+(3+i%7)+'px;animation-delay:-'+(i*2.38)+'s;animation-duration:'+(5+i%6)+'s"></i>').join('')
+}
+function myTank125(){return s.tank125??=[]}
+function syncTank125(){
+ render();
+ if(cloud)flush().then(ok=>{
+  if(!ok&&log.open&&$('tankStatus'))$('tankStatus').textContent='尚未同步，請檢查網路後再試。'
+ })
+}
+function tank125(items,owner,mine,page=0,fromBoard=false){
+ mode='tank';chosen.clear();
+ const pages=Math.max(1,Math.ceil(items.length/6));
+ page=Math.max(0,Math.min(pages-1,page));
+ const offset=page*6,group=items.slice(offset,offset+6),cols=group.length<2?1:group.length===2||group.length===4?2:3;
+ const tiles=group.map((f,i)=>'<button class="tankFish" data-fish="'+i+'" aria-label="查看第 '+(offset+i+1)+' 尾魚" style="--delay:-'+(i*1.73)+'s;--period:'+(8+i%3*2)+'s">'+fishArt8(f.name,f.color||0)+'</button>').join('');
+ panel('水族箱 · '+items.length+' 尾',
+ '<div class="tankNav"><button id="tankBack">'+(fromBoard?'返回排行榜':'返回背包')+'</button><strong id="tankOwner"></strong>'+(pages>1?'<button id="tankPrev">‹</button><small>'+(page+1)+' / '+pages+'</small><button id="tankNext">›</button>':'')+'</div>'+
+ '<div class="tankScene" style="--cols:'+cols+';--rows:'+Math.max(1,Math.ceil(group.length/cols))+'">'+reef125()+(tiles||'<b>'+(mine?'從背包選擇魚獲，放入水族箱':'這位釣手還沒有展示魚獲')+'</b>')+'</div>'+
+ '<div id="tankDetail" aria-live="polite"></div><small id="tankStatus">'+(mine?(cloud?'其他雲端玩家可從排行榜參觀。':'僅本機可見，移轉至雲端後可公開展示。'):'點選魚查看魚種、重量和長度。')+'</small>');
+ $('tankOwner').textContent=owner+' 的水族箱';
+ $('tankBack').onclick=()=>fromBoard?book(2):bag();
+ const change=p=>tank125(items,owner,mine,p,fromBoard);
+ if(pages>1){
+  $('tankPrev').disabled=page===0;$('tankNext').disabled=page===pages-1;
+  $('tankPrev').onclick=()=>change(page-1);$('tankNext').onclick=()=>change(page+1)
+ }
+ const buttons=log.querySelectorAll('.tankFish');
+ function chooseFish(i){
+  const f=group[i];
+  buttons.forEach((b,k)=>b.classList.toggle('picked',k===i));
+  const info=$('tankDetail'),title=document.createElement('strong'),size=document.createElement('span');
+  title.textContent=colors[f.color||0]+'・'+f.name;
+  size.textContent=f.w+' kg　'+(f.length||'—')+' cm';
+  info.replaceChildren(title,size);
+  if(mine){
+   const b=document.createElement('button');b.textContent='取回背包';b.id='takeFish';
+   b.onclick=()=>{
+    if(!b.isConnected||items!==s.tank125||items[offset+i]!==f||cloud?.conflict)return;
+    s.bag.push(...items.splice(offset+i,1));change(page);syncTank125()
+   };
+   info.append(b)
+  }
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>chooseFish(i));
+ if(group.length)chooseFish(0)
+}
+async function visit125(row,b){
+ if(row.mine)return tank125(myTank125(),name(),true,0,true);
+ const c=cloud;b.disabled=true;b.textContent='載入中';
+ try{
+  if(c.running)await c.running;
+  if(c.session.expires_at<Date.now()/1000+90)c.session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:c.session.refresh_token});
+  const list=await api('/rest/v1/rpc/ocean_aquarium',{p_nickname:row.nickname},c.session.access_token);
+  if(!b.isConnected||!log.open||cloud!==c)return;
+  if(!Array.isArray(list))throw Error('missing');
+  tank125(list.filter(f=>tankNames.has(f.name)&&Number.isFinite(f.w)&&Number.isInteger(f.color)&&f.color>=0&&f.color<5),row.nickname,false,0,true)
+ }catch{b.disabled=false;b.textContent='重新參觀';b.title='無法讀取水族箱，請重新整理排行榜'}
+}
 async function cloudBoard(box,kind){
  const c=cloud,unit=[' kg',' 尾',' 種',' 級'][kind];
  try{
@@ -1560,7 +1637,8 @@ async function cloudBoard(box,kind){
    rank.textContent=String(row.place);player.className='grow';player.style.overflowWrap='anywhere';
    player.textContent=row.nickname+(row.mine?'（你）':'');
    value.textContent=Number(row.score).toLocaleString('zh-TW',{maximumFractionDigits:6})+unit;
-   line.append(rank,player,value);box.append(line)
+   const visit=document.createElement('button');visit.textContent='水族箱';visit.className='visitTank';visit.onclick=()=>visit125(row,visit);
+   line.append(rank,player,value,visit);box.append(line)
   }
  }catch(e){box.textContent=c.conflict?'雲端進度已更新，請重新登入。':'暫時無法讀取排行榜，請檢查網路並重新整理。'}
 }
@@ -1648,11 +1726,11 @@ function recyclePanel(){
  .map(k=>({key:k,max:s.materials[k],qty:0}));
  const count=()=>items.reduce((n,r)=>n+r.qty,0);
  panel('回收物 · '+s.gold.toLocaleString()+' 金幣',
- '<div class="line"><button id="fishTab">魚獲</button><button aria-pressed="true">回收物</button></div>'+
+ '<div class="line"><button id="fishTab">魚獲</button><button aria-pressed="true">回收物</button><button id="recycleTank">水族箱</button></div>'+
  '<div class="line sale"><button id="allRecycle">全選</button><span class="grow" id="recycleSum" aria-live="polite"></span><button id="sellRecycle" class="primary">出售選取</button></div>'+
  (items.length?'<small>每件 '+recyclingPrice+' 金幣。點選種類可選取整組，用 − 和 ＋ 調整件數。</small>'+
  items.map(({key,max},i)=>'<div data-stock="'+i+'" class="entry stock"><button class="grow pick" aria-pressed="false">'+recycleIcons[key]+' '+key+' × '+max+'</button><button aria-label="減少'+key+'">−</button><b>0</b><button aria-label="增加'+key+'">＋</button></div>').join(''):'<p>目前沒有回收物。</p>'));
- $('fishTab').onclick=()=>bag();
+ $('recycleTank').onclick=()=>tank125(myTank125(),name(),true);$('fishTab').onclick=()=>bag();
  const lines=[...log.querySelectorAll('[data-stock]')];
  const all=$('allRecycle'),sell=$('sellRecycle');
  function update(){
@@ -1687,7 +1765,7 @@ function dismissOnTap(dialog){
  let down;
  dialog.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]},true);
  dialog.addEventListener('click',e=>{
-  if(!dialog.open||e.defaultPrevented||!e.isTrusted||e.target.closest('button,a,input,select,textarea,label,summary,[onclick],[role="button"],[tabindex],[contenteditable],.stock,.sale'))return;
+  if(!dialog.open||e.defaultPrevented||!e.isTrusted||e.target.closest('button,a,input,select,textarea,label,summary,[onclick],[role="button"],[tabindex],[contenteditable],.stock,.sale,.tankScene,#tankDetail,.tankNav'))return;
   if(e.detail&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>10)return;
   if(!window.getSelection()?.isCollapsed)return;
   if(dialog===gate){
@@ -1703,13 +1781,20 @@ bag=function(){
  mode='bag';chosen.clear();
  function draw(){
  const rows=s.bag.slice();
- panel('魚獲背包 · '+rows.length+' 尾','<div class="line"><button aria-pressed="true">魚獲</button><button id="stockTab">回收物（'+Object.values(s.materials||{}).reduce((a,b)=>a+b,0)+'）</button></div><div class="line sale"><button id="all124">全選</button><span class="grow" id="sum124"></span><button class="primary" id="sell124">出售選取</button></div>'+(rows.length?'<div class="fishgrid">'+rows.map((f,i)=>'<button data-row="'+i+'" aria-pressed="false">'+pic101(f.name,f.color||0)+'<span class="mark"></span><b>'+colors[f.color||0]+f.name+'</b><small>'+f.w+' kg · '+(f.length||'—')+' cm</small>'+f.price+' 金幣</button>').join('')+'</div>':'<p>背包裡還沒有魚獲。</p>'));
+ panel('魚獲背包 · '+rows.length+' 尾','<div class="line"><button aria-pressed="true">魚獲</button><button id="tankTab">水族箱（'+myTank125().length+'）</button><button id="stockTab" >回收物（'+Object.values(s.materials||{}).reduce((a,b)=>a+b,0)+'）</button></div><div class="line sale"><button id="all124">全選</button><span class="grow" id="sum124"></span><button id="putFish">放入水族箱</button><button class="primary" id="sell124">出售選取</button></div>'+(rows.length?'<div class="fishgrid">'+rows.map((f,i)=>'<button data-row="'+i+'" aria-pressed="false">'+pic101(f.name,f.color||0)+'<span class="mark"></span><b>'+colors[f.color||0]+f.name+'</b><small>'+f.w+' kg · '+(f.length||'—')+' cm</small>'+f.price+' 金幣</button>').join('')+'</div>':'<p>背包裡還沒有魚獲。</p>'));
+ $('tankTab').onclick=()=>tank125(myTank125(),name(),true);
+ $('putFish').onclick=()=>{
+  if(!chosen.size||cloud?.conflict)return;
+  const moving=s.bag.filter(f=>chosen.has(f));if(!moving.length)return;
+  const tank=myTank125();s.bag=s.bag.filter(f=>!chosen.has(f));tank.unshift(...moving);
+  tank125(tank,name(),true);syncTank125()
+ };
  $('stockTab').onclick=()=>{chosen.clear();recyclePanel()};
  const sum=()=>[...chosen].reduce((n,f)=>n+f.price,0);
  const buttons=log.querySelectorAll('[data-row]');
  function update(){
  buttons.forEach((b,i)=>{const on=chosen.has(rows[i]);b.setAttribute('aria-pressed',String(on));b.querySelector('.mark').textContent=on?'✓':''});
- $('all124').disabled=!rows.length;$('all124').textContent=chosen.size&&chosen.size===rows.length?'取消全選':'全選';$('sum124').textContent=chosen.size+' 尾 · '+sum().toLocaleString()+' 金幣';$('sell124').disabled=!chosen.size
+ $('all124').disabled=!rows.length;$('all124').textContent=chosen.size&&chosen.size===rows.length?'取消全選':'全選';$('sum124').textContent=chosen.size+' 尾 · '+sum().toLocaleString()+' 金幣';$('sell124').disabled=!chosen.size;$('putFish').disabled=!chosen.size||!!cloud?.conflict
  }
  buttons.forEach((b,i)=>b.onclick=()=>{const f=rows[i];if(chosen.has(f))chosen.delete(f);else chosen.add(f);update()});
  $('all124').onclick=()=>{if(chosen.size===rows.length)chosen.clear();else rows.forEach(f=>chosen.add(f));update()};
@@ -1770,5 +1855,25 @@ identity();auth();document.documentElement.classList.add('oceanReady');
  #stage.fishing #fishUI #reel{left:83%!important;top:56.5%!important;width:15.4%!important;height:27.38%!important;-webkit-touch-callout:none;user-select:none}
  #stage.fishing #fishUI #reel:after{font-size:2.5cqw!important}
 }
+#log124 .tankNav,#tankDetail{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+#tankOwner{flex:1;overflow-wrap:anywhere;text-align:center;color:#b8faff}
+#tankDetail strong{color:#ffe49c}#tankDetail span{flex:1;font-size:.94em}
+#log124 #takeFish,#log124 .visitTank,#log124 #tankTab{background:#075966;color:#bcfff2;border-color:#44cbbb}
+#log124 #putFish{background:#116477;color:#fff;border-color:#6bf5db}
+#log124 #putFish:disabled{opacity:.5}
+.tankScene{position:relative;isolation:isolate;display:grid;place-items:center;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));height:clamp(170px,51dvh,330px);padding:3% 6% 6%;box-sizing:border-box;overflow:hidden;border-radius:16px;border:2px solid #79e2e6;background:radial-gradient(ellipse at 49% -5%,#b2fffa 0%,#31cddc 18%,transparent 58%),linear-gradient(#14b4d1,#086095 58%,#05224c);box-shadow:inset 0 2px 12px #dcffff99,inset 0 -20px 48px #021937a8}
+.tankScene:before{content:'';position:absolute;inset:0;z-index:-2;background:repeating-linear-gradient(111deg,transparent 0 9%,#d4ffff20 10%,#d4ffff04 16%,transparent 20%),linear-gradient(#ffffff63,transparent 7%);mask-image:linear-gradient(black,transparent 94%)}
+.tankScene .reef{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.tankScene i{position:absolute;bottom:-12px;aspect-ratio:1;border-radius:50%;border:1px solid #d3ffff8c;background:radial-gradient(circle at 30% 22%,white,transparent 35%);animation:tankBubble linear infinite;pointer-events:none;z-index:-1}
+@keyframes tankBubble{0%{transform:translateX(0)}50%{transform:translateX(15px)}100%{bottom:100%;transform:translateX(-7px)}}
+#log124 .tankFish{width:100%;height:96%;max-width:320px;min-height:0;padding:0;background:none;border:none;box-shadow:none}
+.tankFish img,.tankFish svg{margin:auto;animation:tankDrift var(--period) ease-in-out var(--delay) infinite}
+.tankFish img,.tankFish svg{width:78%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 5px 4px #001e4c66)}
+.tankFish.picked img,.tankFish.picked svg{filter:drop-shadow(0 0 4px #ffe7a3) drop-shadow(0 2px 6px #f3bc56bb)}
+@keyframes tankDrift{0%,100%{transform:translate(12%,3%) scaleX(1)}43%{transform:translate(-12%,-5%) scaleX(1)}50%{transform:translate(-12%,-3%) scaleX(-1)}93%{transform:translate(12%,4%) scaleX(-1)}}
+.tankScene>b{color:white;text-shadow:0 2px 4px #064677;text-align:center}
+@media(prefers-reduced-motion:reduce){#log124 .tankFish img,#log124 .tankFish svg,.tankScene i{animation:none}}
+@media(max-height:480px){#log124:has(.tankScene) .line,#log124 .tankNav,#tankDetail{margin:3px 0}#log124:has(.tankScene) button:not(.tankFish){padding:5px 9px}.tankScene{height:49dvh;padding:1% 5% 4%}}
+@media(max-width:500px){#log124 .entry:has(.visitTank){gap:5px;padding:7px}#log124 button.visitTank{font-size:13px;padding:6px}#log124 #tankOwner{font-size:13px}.tankScene{height:32dvh}}
 .fix125 progress{flex:1;min-width:60px;accent-color:#43eac1}
 </style></body></html>
