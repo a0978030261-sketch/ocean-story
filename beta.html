@@ -744,16 +744,27 @@ async function verify(password,salt){
  return btoa(String.fromCharCode(...new Uint8Array(hash)))
 }
 gate.oncancel=e=>e.preventDefault();
-function auth(create=false){
+function auth(create=false,transfer=false){
  reg=create;
- gate.innerHTML='<h2>海物語 · '+(reg?'建立角色':'釣手登入')+'</h2><form><section><div class="line"><button type="button" aria-pressed="'+!reg+'">登入</button><button type="button" aria-pressed="'+reg+'">註冊</button></div>'+
+ gate.innerHTML=transfer?
+ '<h2>移轉本機帳號至雲端</h2><form><section><p>登入後可在手機和電腦接續遊玩。</p><small>使用原帳號密碼上傳角色與進度。本機存檔會保留，之後請選「雲端登入」。已有同名雲端帳號時不會覆蓋。</small></section>'+
+ '<section><label>本機帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="原裝置上的帳號"></label><label>本機密碼<input required name="pw" type="password" autocomplete="current-password" minlength="8" maxlength="128"></label>'+
+ '<div role="alert"></div><button class="primary wide" type="submit">移轉至雲端</button><button type="button" class="wide">取消並返回設定</button></section></form>':
+ '<h2>海物語 · '+(reg?'建立角色':'釣手登入')+'</h2><form><section><div class="line"><button type="button" aria-pressed="'+!reg+'">登入</button><button type="button" aria-pressed="'+reg+'">註冊</button></div>'+
  (reg?'<div class="faces">'+['男生','女生'].map((v,i)=>'<label>'+pic(i)+'<span><input type="radio" name="gender" value="'+i+'" required> '+v+'</span></label>').join('')+'</div><label><input name="copy" type="checkbox"> 複製訪客進度到新帳號</label>':'<div class="faces">'+faces.map((f,i)=>pic(i)).join('')+'</div>')+
  '<small>雲端進度可跨裝置。舊玩家請先在原手機選「移轉本機帳號」。訪客只存本機。請使用遊戲專用密碼。</small></section><section>'+(reg?'':'<select name="mode" aria-label="登入方式" style="border:1px solid #66a3d4;color:white;background:#103b65;border-radius:8px;width:100%;font-size:16px;padding:6px;margin-bottom:5px"><option value="cloud">雲端登入</option><option value="move">移轉本機帳號</option><option value="local">本機登入</option></select>')+'<label>帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="2–12 個中文字、英數或底線"></label><label>密碼<input required name="pw" type="password" autocomplete="'+(reg?'new':'current')+'-password" minlength="8" maxlength="128" placeholder="至少 8 個字元"></label>'+
  (reg?'':'<label class="remember"><input type="checkbox" name="remember" aria-describedby="rememberHint">記住帳號密碼</label><small id="rememberHint">密碼由瀏覽器管理，請勿在共用裝置勾選。</small>')+
  '<div role="alert"></div><button class="primary wide" type="submit">'+(reg?'建立雲端帳號':'登入遊戲')+'</button><button type="button" class="wide">以訪客繼續</button></section></form>';
  const form=gate.querySelector('form'),buttons=form.querySelectorAll('button'),err=form.querySelector('[role=alert]');
  const rememberKey='oceanStory.beta.rememberedPlayer';
- if(!reg){
+ gate.oncancel=e=>{e.preventDefault();if(transfer&&!busy)cancelTransfer()};
+ function cancelTransfer(){
+  gate.close();gate.replaceChildren();settings()
+ }
+ if(transfer){
+  if(user){form.elements.player.value=user.name;form.elements.player.readOnly=true}
+  buttons[1].onclick=cancelTransfer
+ }else if(!reg){
   const {remember,player}=form.elements;
   try{
    const saved=localStorage.getItem(rememberKey);
@@ -767,13 +778,13 @@ function auth(create=false){
    }
   };
  }
- buttons[0].onclick=()=>auth(false);buttons[1].onclick=()=>auth(true);buttons[3].onclick=()=>start(s,null);
+ if(!transfer){buttons[0].onclick=()=>auth(false);buttons[1].onclick=()=>auth(true);buttons[3].onclick=()=>start(s,null)}
  form.onsubmit=async e=>{
  e.preventDefault();if(busy)return;const fields=new FormData(form),n=fields.get('player').trim(),key=prefix+n.toLowerCase();
  if(n==="訪客"){err.textContent="請使用其他帳號名稱";return}if(!valid.test(n)){err.textContent='請輸入 2–12 個中文字、英數或底線';return}
  busy=true;buttons.forEach(b=>b.disabled=true);err.textContent='處理中…';
  try{
- const password=fields.get('pw'),mode=reg?'new':fields.get('mode');
+ const password=fields.get('pw'),mode=transfer?'move':reg?'new':fields.get('mode');
  let record;
  if(mode==='local'||mode==='move'){
   record=read(key);
@@ -828,7 +839,7 @@ function auth(create=false){
   record={name:c.name,gender:c.gender,data:record.data};
   cloud=c
  }
- if(!reg && form.elements.remember.checked){
+ if(!transfer && !reg && form.elements.remember.checked){
   try{localStorage.setItem(rememberKey,record.name)}catch{}
   try{
    if(window.PasswordCredential && navigator.credentials?.store){
@@ -837,7 +848,8 @@ function auth(create=false){
    }
   }catch{}
  }
- const {data,...info}=record;start(data,info);gate.replaceChildren();if(cloud)enqueue()
+ const {data,...info}=record;start(data,info);gate.replaceChildren();if(cloud)enqueue();
+ if(transfer){settings();$('content').querySelector('h2').textContent='移轉成功 · 已切換至雲端'}
  }catch(e){err.textContent=e.status===429?'嘗試過於頻繁，請稍後再試':e.status===400?'請檢查雲端帳號密碼。舊帳號請先在原手機移轉。':'無法連接雲端或讀取存檔，請稍後再試。'}
  finally{busy=false;buttons.forEach(b=>b.disabled=false)}
  };
@@ -857,7 +869,32 @@ function profile(){
  location.reload()
 }
 }
-const priorSettings=settings;settings=function(){priorSettings();$('content').querySelector('h2').textContent='海物語 · 設定';$('content').querySelector('p:last-child').textContent='本機玩家 · '+name();const b=document.createElement('button');b.textContent='玩家帳號';b.onclick=()=>{$('modal').close();profile()};$('content').append(b)};
+const priorSettings=settings;
+settings=function(){
+ priorSettings();
+ const content=$('content'),status=content.querySelector('p:last-child');
+ content.querySelector('h2').textContent='海物語 · 設定';
+ status.textContent=cloud?'雲端帳號 · '+name()+'　':user?'本機帳號 · '+name():'訪客 · 進度僅存在本機';
+ if(cloud){
+  const note=document.createElement('span');note.id='cloudNote';note.textContent=cloud.note;status.append(note)
+ }else{
+  const move=document.createElement('button');
+  move.textContent='移轉本機帳號至雲端';
+  move.style.cssText='display:block;margin:8px 0;width:100%';
+  move.onclick=()=>{
+   if(state!=='idle'){alert('請先完成本次釣魚再移轉。');return}
+   auto=false;
+   if(user){
+    try{localStorage.setItem(prefix+user.name.toLowerCase(),JSON.stringify({...user,data:s}))}
+    catch{alert('無法儲存最新進度，請先確認瀏覽器儲存空間。');return}
+   }else save();
+   $('modal').close();auth(false,true)
+  };
+  content.append(move)
+ }
+ const b=document.createElement('button');b.textContent='玩家帳號';
+ b.onclick=()=>{$('modal').close();profile()};content.append(b)
+};
 const origCast=castLine;castLine=function(){const before=state;origCast();if(before==='idle'&&state==='wait'){daily().casts++;save()}};
 const origFinish=finish;finish=function(ok){if(ok&&!isTrash){const d=daily();d.fish++;if(!d.places.includes(s.region))d.places.push(s.region)}origFinish(ok)};
 function book(t=0){
