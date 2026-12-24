@@ -250,7 +250,7 @@ function pullStep125(dt){
  const speed=reelPower125()*(isTrash?1:[.60,.48,.38,.30,.23][rarity]);
  tension=Math.max(0,tension+dt*(held?rate:-24));
  // Keep the slowest reel viable even under sustained overload.
- const retreat=isTrash?0:Math.min(.6+.35*rarity,speed*12/Math.max(1,rate));
+ const retreat=isTrash?0:Math.min(.72+.42*rarity,speed*12/Math.max(1,rate));
  hp=Math.min(100,Math.max(0,hp+dt*(held?-speed:retreat)))
 }
 function strain125(surge){
@@ -1159,7 +1159,12 @@ function total(data){return data.mastery.reduce((a,b)=>a+b,0)}
 const count=data=>Object.keys(data.records).length,heavy=data=>Math.max(0,...Object.values(data.records));
 function read(key){return JSON.parse(localStorage.getItem(key)||'null')}
 function fresh(){return {lv:1,xp:0,gold:500,bait:30,region:0,zone:0,method:0,bag:[],gear:0,records:{},mastery:Array(10).fill(0),colors:{},lengths:{},tiers104:Array(6).fill(0),stock104:[30,...Array(9).fill(0)],active104:0}}
-const name=()=>user?.name||'訪客';
+const name=()=>cloud?(cloud.nickname||cloud.alias||'釣手'):user?'本機釣手':'訪客';
+function publicIdentity(c,nick,number){
+ c.nickname=nick||'';
+ if(number!=null)c.alias='釣手#'+number;
+ if(c===cloud)identity()
+}
 const oceanURL='https://renzoatltooxbciegunl.supabase.co',oceanKey='sb_publishable_diKGxCrVi-BS8RjtA7PJPw_fjtfZmRD';
 let cloud=null;
 async function api(path,body,token){
@@ -1260,8 +1265,17 @@ function identity(){
  badge.innerHTML='<div>T'+(s.tiers104[1]+1)+' +'+s.gear+'<br><small style="color:'+(hp<=20?'#ff9e91':hp<=40?'#ffcf70':'#9cfbd6')+'">耐久 '+hp+'%</small></div>';
  badge.title='釣竿耐久度 '+hp+'% · 前往商店修理';
  document.querySelectorAll('.avatar124').forEach(b=>b.innerHTML=pic(user?.gender));
- $('homeStats87').firstElementChild.textContent='Lv.'+s.lv+' '+name().slice(0,6);
- $('lv91').innerHTML='Lv.'+s.lv+' '+name().slice(0,6)+'<br>EXP '+s.xp+'/'+need();
+ const label=name(),level='Lv.'+s.lv,exp='EXP '+s.xp+'/'+need();
+ const wide=label.length>6,top=wide?label:level+' '+label,bottom=wide?level+'  '+exp:exp;
+ const home=$('homeStats87'),hud=$('lv91');
+ home.firstElementChild.textContent=top;home.children[1].textContent=bottom;
+ const first=document.createElement('b'),second=document.createElement('b');
+ first.textContent=top;second.textContent=bottom;hud.replaceChildren(first,second);
+ for(const el of [home,hud]){
+  el.firstElementChild.style.fontSize=Math.min(1.35,13/label.length)+'cqw';
+  el.children[1].style.fontSize=(wide?1.08:1.32)+'cqw';
+  el.title=label
+ }
 }
 const originalRender=render;render=function(){originalRender();identity()};
 function start(data,account){
@@ -1352,12 +1366,12 @@ function auth(create=false,transfer=false){
   }
   const session=await signIn(n,password);
   const c={session,name:n,version:0,note:'已同步至雲端'};
-  const [row]=await api('/rest/v1/ocean_beta_saves?select=player_name,gender,progress,revision,leaderboard_name',null,session.access_token);
+  const [row]=await api('/rest/v1/ocean_beta_saves?select=player_name,gender,progress,revision,leaderboard_name,angler_number',null,session.access_token);
   if(row){
    if(createCloud){err.textContent='已有雲端進度，請重新登入';return}
    if(!valid.test(row.player_name)||row.player_name.toLowerCase()!==n.toLowerCase())throw Error('invalid player');
    record={name:row.player_name,gender:row.gender,data:row.progress};
-   c.version=row.revision;c.nickname=row.leaderboard_name||'';
+   c.version=row.revision;publicIdentity(c,row.leaderboard_name,row.angler_number);
   }else{
    if(!createCloud){
     const backup=read(key);
@@ -1373,7 +1387,11 @@ function auth(create=false,transfer=false){
 
    c.name=record.name;c.gender=record.gender;
    c.version=await writeCloud(c,record.data);
-   if(c.version!==1)throw Error('save_conflict')
+   if(c.version!==1)throw Error('save_conflict');
+   try{
+    const [created]=await api('/rest/v1/ocean_beta_saves?select=angler_number,leaderboard_name',null,session.access_token);
+    if(created)publicIdentity(c,created.leaderboard_name,created.angler_number)
+   }catch{}
   }
   finishGuestMove(record,draftKey);
   c.name=record.name;c.gender=record.gender;c.last=JSON.stringify(record.data);
@@ -1455,7 +1473,10 @@ async function cloudBoard(box,kind){
   hint.textContent=c.next?'尚未同步，以下為已上傳的成績。':rows.length<2?'目前只有你的雲端紀錄，其他玩家同步後就會出現在這裡。':'顯示前 100 名和你的名次，同分並列。';
   box.append(hint);
   for(const row of rows){
-   if(row.mine)c.nickname=row.nickname.startsWith('釣手#')?'':row.nickname;
+   if(row.mine){
+    const code=row.nickname.match(/^釣手#([0-9]+)$/);
+    publicIdentity(c,code?'':row.nickname,code?.[1])
+   }
    const line=document.createElement('div');line.className='entry'+(row.mine?' current':'');
    const rank=document.createElement('b'),player=document.createElement('span'),value=document.createElement('b');
    rank.textContent=String(row.place);player.className='grow';player.style.overflowWrap='anywhere';
@@ -1489,7 +1510,7 @@ function showCloudBoard(html){
    if(c.session.expires_at<Date.now()/1000+90)c.session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:c.session.refresh_token});
    const saved=await api('/rest/v1/rpc/ocean_set_nickname',{p_nickname:nick},c.session.access_token);
    if(saved!==nick)throw Error('unexpected');
-   c.nickname=nick;
+   publicIdentity(c,nick);
    if(log.open&&tab===2&&mode==='book')book(2)
   }catch(error){
    status.textContent=error.message==='nickname_taken'?'這個暱稱已有人使用，請換一個。':error.message==='nickname_invalid'?'這個暱稱不能使用，請換一個。':'無法確認改名結果，請重新整理排行榜。';
