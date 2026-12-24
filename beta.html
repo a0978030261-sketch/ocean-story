@@ -1344,12 +1344,15 @@ function book(t=0){
  const tabs=['每日任務','成就','排行榜'];
  let html='<div class="line">'+tabs.map((x,i)=>'<button data-tab="'+i+'" aria-pressed="'+(i===t)+'">'+x+'</button>').join('')+'</div>';
  if(t<2){
- const items=t?[['第一尾魚',total(s),1,100],['海釣熟手',total(s),30,600],['圖鑑收藏家',count(s),10,1000],['大魚獵人',heavy(s),5,500],['炫彩相遇',Object.values(s.colors).filter(a=>a[4]?.count).length,1,1500],['全魚種收藏',count(s),new Set(fish.flat()).size,3000]]:[['拋竿 5 次',d.casts,5,100],['釣起 3 尾魚',d.fish,3,150],['在 2 個地區釣到魚',d.places.length,2,250]];
+ const caught=t?total(s):0;
+ const items=t?[[1,100],[30,600],[50,1000],[100,2000],[150,3000]].map(([goal,reward])=>[goal===1?'第一尾魚':'第 '+goal+' 尾魚',caught,goal,reward]):[['拋竿 5 次',d.casts,5,100],['釣起 3 尾魚',d.fish,3,150],['在 2 個地區釣到魚',d.places.length,2,250]];
  const claimed=t?s.awards124:d.claimed;
- html+='<small>'+(t?'每項成就可領一次獎勵。大魚獵人以公斤計算。':'台灣時間每日午夜重置，請於當日領取。')+'</small>';
- html+=items.map(([label,n,max,gold],i)=>'<div class="entry"><div class="grow"><b>'+label+'</b><progress value="'+n+'" max="'+max+'"></progress><small>'+Math.min(n,max)+' / '+max+'　·　'+gold+' 金幣</small></div><button data-claim="'+i+'" '+(n<max||claimed.includes(i)?'disabled':'class="primary"')+'>'+(claimed.includes(i)?'已領取':n<max?'進行中':'領取')+'</button></div>').join('');
+ // The old slots 0 and 1 were the same milestones. Slots 2–5 were unrelated.
+ const claimId=i=>t&&i>=2?'catch:'+items[i][2]:i;
+ html+='<small>'+(t?'累計釣獲 '+caught.toLocaleString()+' 尾魚，每個里程碑可領一次金幣。':'台灣時間每日午夜重置，請於當日領取。')+'</small>';
+ html+=items.map(([label,n,max,gold],i)=>'<div class="entry"><div class="grow"><b>'+label+'</b><progress value="'+n+'" max="'+max+'"></progress><small>'+Math.min(n,max)+' / '+max+'　·　'+gold.toLocaleString()+' 金幣</small></div><button data-claim="'+i+'" '+(n<max||claimed.includes(claimId(i))?'disabled':'class="primary"')+'>'+(claimed.includes(claimId(i))?'已領取':n<max?'進行中':'領取')+'</button></div>').join('');
  panel('釣手日誌 · '+s.gold.toLocaleString()+' 金幣',html);
- log.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{const i=+b.dataset.claim,entry=items[i];if(!t&&daily()!==d)return book(t);if(entry[1]<entry[2]||claimed.includes(i))return;claimed.push(i);s.gold+=entry[3];render();book(t)})
+ log.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{const i=+b.dataset.claim,entry=items[i];if(!t&&daily()!==d)return book(t);if(entry[1]<entry[2]||claimed.includes(claimId(i)))return;const top=log.scrollTop;claimed.push(claimId(i));s.gold+=entry[3];render();book(t);log.scrollTop=top})
  }else if(cloud){showCloudBoard(html)}else{
  const rows=[];for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){const a=read(key);if(a&&valid.test(a.name)&&a.data)rows.push(a)}
  const guest=user?read('oceanBeta119'):s;if(guest)rows.push({name:'訪客',data:guest,guest:true});
