@@ -363,14 +363,84 @@ function gull(g,x,y,t,size){
  g.save();g.translate(x,y);g.scale(size,size);g.lineCap='round';
  for(let side of [-1,1]){g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(side*4,-5,side*10,-2+Math.sin(t*4)*3);g.strokeStyle='#3e698e';g.lineWidth=2;g.stroke();g.strokeStyle='white';g.lineWidth=1.25;g.stroke()}g.restore()
 }
-const loginMotion=(()=>{
+const loginSound=(()=>{
+ let muted=!soundEnabled,master,loop,wet,bed,loading,ended=false,active=false;
+ const voices=new Set();
+ const allowed=()=>!ended&&!muted&&!document.hidden&&document.documentElement.classList.contains('signIn');
+ function show(){
+  const button=$('loginAudio');
+  if(!button)return;
+  const playing=!!(active&&!muted&&audio?.state==='running');
+  button.textContent=playing?'音效開啟':muted?'音效關閉':'開啟音效';
+  button.setAttribute('aria-pressed',String(playing));
+ }
+ function stop(){
+  for(const voice of voices){try{voice.stop()}catch{}}
+  voices.clear();loop=null;show()
+ }
+ function play(buffer,gain,rate,repeat=false){
+  if(!allowed()||!buffer||audio?.state!=='running')return;
+  const source=audio.createBufferSource(),level=audio.createGain();
+  source.buffer=buffer;source.loop=repeat;source.playbackRate.value=rate;
+  level.gain.value=gain;source.connect(level).connect(master);voices.add(source);
+  source.onended=()=>{voices.delete(source);source.disconnect();level.disconnect()};
+  source.start();return source
+ }
+ function begin(){
+  if(!allowed()||!active||!bed||loop)return;
+  loop=play(bed,.51,1,true);show()
+ }
+ async function enable(){
+  if(!allowed())return;
+  unlockAudio();if(!audio)return;
+  active=true;
+  if(!master){
+   master=audio.createGain();master.connect(audio.destination);
+   audio.addEventListener('statechange',()=>{begin();show()})
+  }
+  if(!loading&&!bed){
+   const load=async file=>{
+    const r=await fetch(file);if(!r.ok)throw Error();
+    return audio.decodeAudioData(await r.arrayBuffer())
+   };
+   loading=Promise.all([load('login-surf.mp3'),load('login-leap.mp3')])
+    .then(parts=>{[bed,wet]=parts;begin()}).catch(()=>{loading=null;active=false;show()})
+  }
+  begin();show()
+ }
+ function gesture(e){
+  if(!e.target.closest?.('#loginAudio')&&!muted&&(!active||audio?.state!=='running'))enable()
+ }
+ function mount(form){
+  const b=document.createElement('button');b.id='loginAudio';b.type='button';
+  b.setAttribute('aria-label','切換登入音效');
+  b.onclick=()=>{
+   muted=!!(active&&!muted&&audio?.state==='running');
+   soundEnabled=!muted;saveSound();
+   if(muted)stop();else enable();show()
+  };
+  form.querySelector('.line').append(b);show()
+ }
+ function visibility(){if(document.hidden)stop();else if(active&&!muted)enable()}
+ for(const event of ['click','keydown','touchend'])document.addEventListener(event,gesture,true);
+ document.addEventListener('visibilitychange',visibility);
+ window.addEventListener('pagehide',stop);
+ function exit(){
+  ended=true;stop();
+  for(const event of ['click','keydown','touchend'])document.removeEventListener(event,gesture,true);
+  document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',stop);
+  master?.disconnect()
+ }
+ return {mount,exit,splash:up=>play(wet,up?.94:.68,up?1.08:.83)}
+})();
+window.oceanLoginSound=loginSound;const loginMotion=(()=>{
  const home=$('home87'),canvas=document.createElement('canvas'),g=canvas.getContext('2d');
  const still=new Image(),bay=new Image(),motion=matchMedia('(prefers-reduced-motion: reduce)');
  const screen=document.createElement('div');screen.id='loginBay';screen.setAttribute('aria-hidden','true');screen.append(canvas);document.body.append(screen);
  const W=1672,H=941,scale=matchMedia('(pointer:coarse)').matches?.65:.88;
  canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
  const {sin,cos,PI,abs,max,min,sqrt}=Math, tau=2*PI;
- let seed=37,clock=0,lastTime=0,ready=false;
+ let prevPhase=null,seed=37,clock=4.16,lastTime=0,ready=false;
  const rand=()=>((seed=seed*16807%2147483647)/2147483647);
  const texture=document.createElement('canvas');texture.width=1010;texture.height=801;
  // The outline is in the artist's original texture coordinates.
@@ -414,10 +484,50 @@ const loginMotion=(()=>{
  piece([[270,655],[344,675],[353,737],[266,706]],8);
  piece([[365,699],[566,589],[581,639],[522,800],[371,800]],10,'tail');
  const joints=sections.map(([x,y,u,v])=>[(x+u)/2,(y+v)/2]);
+ const mouth=vertex(704,322,0,0);
+ const smooth=x=>{x=min(1,max(0,x));return x*x*(3-2*x)};
+ function chase(t,u){
+  const contact=.19,delta=contact-u;
+  if(u<-.84||delta<-.085)return;
+  const mx=vertices[mouth].s,my=vertices[mouth].t;
+  const approach=smooth(delta/.30);
+  const p=min(1,max(0,(u+.84)/.84));
+  const tx=696+242*p,ty=746-364*(1-(1-p)**2)+sin(t*5)*11;
+  g.save();
+  if(delta>0){
+   const bx=mx+(tx-mx)*approach,by=my+(ty-my)*approach;
+   const size=smooth(delta/.072)*smooth((u+.84)/.065);
+   g.translate(bx,by);g.rotate(-.4+sin(t*8)*.18-.4*approach*(1-p));
+   g.scale(size,size);
+   g.lineJoin='round';g.lineWidth=3;g.strokeStyle='#672404';
+   g.save();g.translate(-21,0);g.rotate(.48*sin(21*t));
+   g.fillStyle='#ff7423';g.beginPath();g.moveTo(6,0);g.lineTo(-20,-17);g.lineTo(-13,0);g.lineTo(-20,17);g.closePath();g.fill();g.stroke();g.restore();
+   const shade=g.createLinearGradient(0,-16,0,17);
+   shade.addColorStop(0,'#ff4c08');shade.addColorStop(.45,'#ffb515');shade.addColorStop(.82,'#fff9bb');shade.addColorStop(1,'#ff891c');
+   g.fillStyle=shade;g.beginPath();g.ellipse(2,0,29,16,0,0,tau);g.fill();g.stroke();
+   g.lineWidth=4;g.strokeStyle='#fff5ba';g.beginPath();g.moveTo(-4,-13);g.quadraticCurveTo(-10,0,-4,13);g.stroke();
+   for(const [r,color] of [[7,'white'],[4.8,'#102246'],[1.6,'white']]){
+    g.fillStyle=color;g.beginPath();g.arc(r<2?16:14,r<2?-5:-3,r,0,tau);g.fill()
+   }
+   g.fillStyle='white';
+   for(let j=0;j<6;j++){
+    const v=(j/6+2*t)%1;
+    g.beginPath();g.arc(-45-60*v,10+sin(j*13)*19+v*22,3*(1-v),0,tau);g.fill()
+   }
+  }else{
+   const f=-delta/.085;
+   g.translate(mx,my);g.lineCap='round';g.globalAlpha=1-f;
+   for(let j=0;j<10;j++){
+    g.rotate(tau/10);g.strokeStyle=j%2?'#ffcc43':'white';g.lineWidth=5*(1-f);
+    g.beginPath();g.moveTo(14+38*f,0);g.lineTo(28+55*f,0);g.stroke()
+   }
+  }
+  g.restore()
+ }
  function project(t,u){
   const pitch=.50*u+.045*sin(t*2.3),cp=cos(pitch),sp=sin(pitch);
   const leap=940*u**6+64*u*u;
-  const cx=465+50*u,cy=433+leap;
+  const cx=412+161*u+128*smooth((u+.27)/.52),cy=443+leap-27*smooth((u+.24)/.4);
   let x=joints[0][0],y=joints[0][1],z=0;
   const bones=joints.map(([px,py],i)=>{
    const a=i/10,w=t*5.35-4.3*a;
@@ -437,7 +547,7 @@ const loginMotion=(()=>{
    const X=b.x+(rx*b.ca-ry*b.sa)*b.c-v.z*b.d-461;
    const Y=b.y+rx*b.sa+ry*b.ca-428;
    const Z=b.z+dy*sin(roll)+v.z*cos(roll)+dx*sin(flick);
-   const p=.91*2400/(2400-Z);
+   const p=.835*2400/(2400-Z);
    v.s=cx+(X*cp-Y*sp)*p;v.t=cy+(X*sp+Y*cp)*p
   }
  }
@@ -513,14 +623,25 @@ const loginMotion=(()=>{
   if(t-lastTime<.032)return;
   const dt=t-lastTime;lastTime=t;
   if(!$('gate124')?.open)return;
-  clock+=min(.06,dt);t=clock;
+  clock+=min(.1,dt);t=motion.matches?7.6:clock;
   canvas.hidden=false;
   g.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
   g.drawImage(bay,0,0,W,H);sea(t);
   for(let j=0;j<3;j++)gull(g,478+(t*39+j*59)%467,157+j*35+10*sin(t+j),t+j,1.65);
   const u=((t+3.8)%7.6)/3.8-1;
-  g.save();g.beginPath();g.rect(25,100,1000,685);g.clip();
-  for(const [px,birth] of [[650,3.38],[310,3.89]]){
+  g.save();g.beginPath();g.rect(0,95,1260,690);g.clip();
+  const phase=t%7.6;
+  if(prevPhase!==null&&!motion.matches){
+   if(prevPhase<3.11&&phase>=3.11)loginSound.splash(false);
+   if(prevPhase<4.09&&phase>=4.09)loginSound.splash(true)
+  }
+  prevPhase=phase;
+  const canvasBox=canvas.getBoundingClientRect(),panel=$('gate124').getBoundingClientRect();
+  const px=canvasBox.width/canvasBox.height>1.79?canvasBox.width/W:max(canvasBox.width/W,canvasBox.height/H);
+  const limit=panel.left>canvasBox.width*.34?panel.left-10:canvasBox.width-8;
+  const k=min(1,limit/px/1125);
+  g.translate(0,749*(1-k));g.scale(k,k);
+  for(const [px,birth] of [[737,3.25],[197,4.15]]){
    const elapsed=(t+7.6-birth)%7.6;
    if(elapsed<1.72){
     const p=elapsed/1.72;
@@ -535,13 +656,13 @@ const loginMotion=(()=>{
     g.restore()
    }
   }
-  const x=377+120*u+47*u*u;
+  const x=344+190*u+169*smooth((u+.15)/.74);
   const fade=min(1,(1-abs(u))*22);
   g.globalAlpha=fade;
   splash(t,x,743,t,fade*(.72+.54*abs(u)));
-  g.save();g.beginPath();g.moveTo(12,100);g.lineTo(1030,100);for(let sx=1030;sx>=12;sx-=4)g.lineTo(sx,752+5*sin(sx*.08+t*4)+2*sin(sx*.23-t*5));g.closePath();g.clip();project(t,u);
+  g.save();g.beginPath();g.moveTo(12,100);g.lineTo(1240,100);for(let sx=1240;sx>=12;sx-=4)g.lineTo(sx,752+5*sin(sx*.08+t*4)+2*sin(sx*.23-t*5));g.closePath();g.clip();project(t,u);
   for(const [a,b,c] of triangles)face(vertices[a],vertices[b],vertices[c]);
-  g.restore();const power=fade*(.55+.65*abs(u));
+  chase(t,u);g.restore();const power=fade*(.55+.65*abs(u));
   burst(t,x,762,power);
   splash(t,x,766,t+.73,power);
   // Receding whitewater hides the point where the fish crosses the surface.
@@ -848,7 +969,9 @@ dialog{max-width:calc(100vw - 20px);overscroll-behavior:contain}
 #stage #hud91 .avatar124{left:15.3%;right:auto;top:4%;height:auto;width:5.15%}
 @media(max-height:500px){#gate124:has(form){width:min(95vw,740px)}#gate124 form{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}#gate124 h2{font-size:18px;margin:0}#gate124 .faces{margin:5px 0}#gate124 .faces img{width:60px}#gate124 button{padding:6px}#gate124 .line{margin:6px 0}}
 </style>
-<style>#loginBay{display:none}
+<style>html.signIn #gate124 button#loginAudio{background:#063858;color:#dbf7ff;border-color:#4f95b5;white-space:nowrap;font-size:13px;padding:5px 3px;min-width:68px}
+ html.signIn #gate124 button#loginAudio[aria-pressed=true]{background:#075764;color:#adffee;border-color:#5ce4cc}
+ #loginBay{display:none}
 html.signIn #loginBay{display:block;position:fixed;inset:0;z-index:9999;overflow:hidden;background:#052d55 url("login-bay.jpg") center/cover no-repeat}
 html.signIn #stage,html.signIn #desktop121{visibility:hidden!important}
 #loginBay canvas{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:left center}
@@ -991,7 +1114,7 @@ function identity(){
 const originalRender=render;render=function(){originalRender();identity()};
 function start(data,account){
  user=account;s=data;selected=s.region;selectedZone=s.zone;eqKey107='';auto=held=false;state='idle';notice104='';region101=-1;tab104=0;
- gate.close();document.documentElement.classList.remove('signIn');home87();daily();render();say('準備拋竿');
+ window.oceanLoginSound.exit();gate.close();document.documentElement.classList.remove('signIn');home87();daily();render();say('準備拋竿');
 }
 async function verify(password,salt){
  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
@@ -1015,6 +1138,7 @@ function auth(create=false,transfer=false){
   for(const el of [form.elements.player,form.elements.pw])el.parentElement.classList.add('loginField');
   if(!reg)form.elements.mode.onchange=()=>{buttons[2].textContent=form.elements.mode.value==='move'?'移轉本機帳號至雲端':'登入遊戲'}
  }
+ if(!transfer)window.oceanLoginSound.mount(form);
  const rememberKey='oceanStory.beta.rememberedPlayer';
  gate.oncancel=e=>{e.preventDefault();if(transfer&&!busy)cancelTransfer()};
  function cancelTransfer(){
