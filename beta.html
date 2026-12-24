@@ -1766,5 +1766,9 @@ identity();auth();document.documentElement.classList.add('oceanReady');
  #catchCheers{position:fixed;inset:max(9.5dvh,env(safe-area-inset-top)) auto auto 50%;transform:translateX(-50%);z-index:2147483647;margin:0;box-sizing:border-box;width:max-content;max-width:93vw;padding:8px 18px;pointer-events:none;color:#fff3bb;background:linear-gradient(110deg,#063457fa,#33276afc 65%,#542360fa);border:1.5px solid #ffdc7d;border-radius:24px;box-shadow:0 3px 14px #00172c80;text-align:center;font:bold clamp(13px,2vw,20px)/1.35 system-ui;overflow-wrap:anywhere}
  #catchCheers[hidden]{display:none!important}
  #catchCheers::backdrop{pointer-events:none;background:none}
- .fix125 progress{flex:1;min-width:60px;accent-color:#43eac1}
+ @media (pointer:coarse),(hover:none),(max-width:759px),(max-height:399px){
+ #stage.fishing #fishUI #reel{left:83%!important;top:56.5%!important;width:15.4%!important;height:27.38%!important;-webkit-touch-callout:none;user-select:none}
+ #stage.fishing #fishUI #reel:after{font-size:2.5cqw!important}
+}
+.fix125 progress{flex:1;min-width:60px;accent-color:#43eac1}
 </style></body></html>
