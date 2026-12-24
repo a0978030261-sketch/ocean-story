@@ -301,8 +301,32 @@ function strength104(){
 }
 const baitTargets105=[[],['黑鯛','黃雞魚','竹筴魚','沙梭'],['石斑','鱸魚','七星鱸','紅槽'],['白帶魚','鬼頭刀','旗魚','鱸魚'],['黑鮪魚','黃鰭鮪','狗齒鮪','紅甘','石斑'],['黑鮪魚','黃鰭鮪','白帶魚','旗魚'],['臭肚','黑毛','白毛'],['鱸魚','七星鱸','石斑','紅槽'],['鬼頭刀','鱸魚','七星鱸','牛港鰺'],['紅甘','牛港鰺','黃鰭鮪','狗齒鮪']];
 const rainbowRun=(()=>{
- const pick=list=>list[Math.floor(Math.random()*list.length)];
- const minute=60000,duration=40*minute;
+ const minute=60000,duration=40*minute,dayLength=1440*minute,taipei=480*minute;
+ let cachedDay=null,slots=[];
+ function schedule(day){
+  // Use the Taiwan calendar day as the seed so reloading never rerolls a slot.
+  let seed=Math.imul(day,0x9e3779b1)>>>0;
+  function draw(n){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   return Math.floor(seed/4294967296*n)
+  }
+  const list=[],midnight=day*dayLength-taipei;
+  // One slot per zone per 8 hours. Daily rotation also separates adjacent days.
+  for(let i=0;i<9;i++){
+   const zone=(i+day)%3;
+   if(i<3&&draw(2)===0)continue;
+   const start=midnight+(i*160+40+draw(41))*minute;
+   const region=draw(regions.length),pool=pool119(region,zone);
+   list.push({zone,region,name:pool[draw(pool.length)],start,end:start+duration})
+  }
+  return list
+ }
+ function active(now=Date.now()){
+  if(!started)return null;
+  const day=Math.floor((now+taipei)/dayLength);
+  if(day!==cachedDay){slots=schedule(day);cachedDay=day}
+  return slots.find(e=>now>=e.start&&now<e.end&&s.lv>=[1,10,30][e.zone])||null
+ }
  let started=false,shown=0,timer;
  const badge=document.createElement('button'),box=document.createElement('dialog');
  badge.id='schoolBadge';badge.hidden=true;
@@ -313,17 +337,9 @@ const rainbowRun=(()=>{
  const find=q=>box.querySelector(q);
  const close=()=>box.close();
  box.addEventListener('click',e=>{if(!e.target.closest('.sailNow'))close()});
- function active(now=Date.now()){
-  const e=s.rainbow125;
-  return started&&e&&e.end>now&&now>=e.end-duration?e:null
- }
  function here(){
   const e=active();
   return e&&s.region===e.region&&s.zone===e.zone?e.name:null
- }
- function schedule(now,first){
-  s.rainbow125={next:now+Math.round(minute*(first?1+4*Math.random():20+40*Math.random()))};
-  save()
  }
  function clock(e){
   const sec=Math.max(0,Math.ceil((e.end-Date.now())/1000));
@@ -343,21 +359,14 @@ const rainbowRun=(()=>{
  badge.onclick=open;
  find('.sailNow').onclick=()=>{
   const e=active();close();
-  if(!e||state!=='idle'||e.zone===1&&s.lv<10)return;
+  if(!e||state!=='idle'||e.end!==shown)return;
   selected=e.region;selectedZone=e.zone;enterSea89();tick()
  };
  function tick(){
   if(!started||document.hidden)return;
-  const now=Date.now();
-  let e=s.rainbow125;
-  if(!e){schedule(now,true);e=s.rainbow125}
-  if(e.end&&now>=e.end){schedule(e.end,false);e=s.rainbow125}
-  if(e.next<=now){
-   const region=Math.floor(Math.random()*regions.length),zone=s.lv>=10?pick([0,1]):0;
-   e=s.rainbow125={region,zone,name:pick(pool119(region,zone)),end:now+duration};
-   save()
-  }
-  if(!active(now)){badge.hidden=true;if(box.open)close();return}
+  const e=active();
+  if(box.open&&(!e||shown!==e.end))close();
+  if(!e){badge.hidden=true;return}
   badge.hidden=false;
   badge.textContent='✦ 炫彩'+e.name+'　'+clock(e);
   badge.disabled=state!=='idle';
@@ -366,7 +375,7 @@ const rainbowRun=(()=>{
  }
  document.addEventListener('visibilitychange',tick);
  function start(){
-  clearInterval(timer);started=true;shown=0;tick();timer=setInterval(tick,1000)
+  clearInterval(timer);delete s.rainbow125;started=true;shown=0;tick();timer=setInterval(tick,1000)
  }
  return {start,here}
 })();
