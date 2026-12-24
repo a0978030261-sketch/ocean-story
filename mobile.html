@@ -11,7 +11,7 @@ async function download(i){
  for(let n=0;n<3;n++){
   const c=new AbortController(),timer=setTimeout(()=>c.abort(),18000);
   try{
-   const r=await fetch('m-e7c031c9/'+i+'.json'+(n?'?retry='+n:''),{signal:c.signal});
+   const r=await fetch('m-e7c031c9/'+(i===2?'sail':i)+'.json'+(n?'?retry='+n:''),{signal:c.signal});
    if(!r.ok)throw Error('HTTP '+r.status);
    const obj=await r.json();
    for(const k in files)if(files[k]===i&&typeof obj[k]!=='string')throw Error('missing');
