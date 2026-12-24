@@ -897,6 +897,51 @@ settings=function(){
 };
 const origCast=castLine;castLine=function(){const before=state;origCast();if(before==='idle'&&state==='wait'){daily().casts++;save()}};
 const origFinish=finish;finish=function(ok){if(ok&&!isTrash){const d=daily();d.fish++;if(!d.places.includes(s.region))d.places.push(s.region)}origFinish(ok)};
+async function cloudBoard(box,kind){
+ const c=cloud,unit=[' kg',' 尾',' 種'][kind];
+ try{
+  if(c.conflict)throw Error('conflict');
+  if(c.next||c.running)await flush();
+  if(c.conflict)throw Error('conflict');
+  if(!box.isConnected)return;
+  if(!c.running&&c.session.expires_at<Date.now()/1000+90)c.session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:c.session.refresh_token});
+  const rows=await api('/rest/v1/rpc/ocean_beta_board',{p_metric:kind},c.session.access_token);
+  if(!box.isConnected)return;
+  box.replaceChildren();
+  const hint=document.createElement('small');
+  hint.textContent=c.next?'尚未同步，以下為已上傳的成績。':rows.length<2?'目前只有你的雲端紀錄，其他玩家同步後就會出現在這裡。':'顯示前 100 名和你的名次，同分並列。';
+  box.append(hint);
+  for(const row of rows){
+   const line=document.createElement('div');line.className='entry'+(row.mine?' current':'');
+   const rank=document.createElement('b'),player=document.createElement('span'),value=document.createElement('b');
+   rank.textContent=String(row.place);player.className='grow';player.style.overflowWrap='anywhere';
+   player.textContent=row.nickname+(row.mine?'（你）':'');
+   value.textContent=Number(row.score).toLocaleString('zh-TW',{maximumFractionDigits:6})+unit;
+   line.append(rank,player,value);box.append(line)
+  }
+ }catch(e){box.textContent=c.conflict?'雲端進度已更新，請重新登入。':'暫時無法讀取排行榜，請檢查網路並重新整理。'}
+}
+function showCloudBoard(html){
+ html+='<small>雲端玩家可看到你的公開暱稱和成績。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>'+
+ '<div class="line"><button id="nickBtn">設定公開暱稱</button><button id="boardReload">重新整理</button></div>'+
+ '<form id="rankForm" hidden><label>公開暱稱<input maxlength="12" placeholder="留空使用釣手代號" style="padding:7px;width:100%;font-size:16px"></label><small>2–12 個中文字、英數或底線，請勿填入帳號或個資。</small><button class="primary">儲存</button><span role="status"></span></form><div id="boardList" aria-live="polite">讀取成績中…</div>';
+ panel('雲端排行榜',html);
+ log.querySelectorAll('[data-score]').forEach(b=>b.onclick=()=>{metric=+b.dataset.score;book(2)});
+ $('boardReload').onclick=()=>book(2);
+ const f=$('rankForm'),input=f.querySelector('input'),status=f.querySelector('span');
+ $('nickBtn').onclick=()=>{f.hidden=!f.hidden;if(!f.hidden){input.value=s.rankingName||'';input.focus()}};
+ f.onsubmit=async e=>{
+  e.preventDefault();const nick=input.value.trim();
+  if(nick&&(!valid.test(nick)||nick.toLowerCase()===user.name.toLowerCase())){status.textContent='請使用符合格式且與帳號不同的暱稱。';return}
+  if(cloud.conflict){status.textContent='請重新登入。';return}
+  f.querySelector('button').disabled=true;status.textContent='同步中…';
+  if(nick)s.rankingName=nick;else delete s.rankingName;
+  save();
+  if(await flush()){if(f.isConnected&&log.open)book(2)}
+  else{status.textContent='同步未完成，請稍後重試。';f.querySelector('button').disabled=false}
+ };
+ cloudBoard($('boardList'),metric)
+}
 function book(t=0){
  auto=false;mode='book';tab=t;const d=daily();lastDate=d.date;s.awards124??=[];
  const tabs=['每日任務','成就','排行榜'];
@@ -908,12 +953,12 @@ function book(t=0){
  html+=items.map(([label,n,max,gold],i)=>'<div class="entry"><div class="grow"><b>'+label+'</b><progress value="'+n+'" max="'+max+'"></progress><small>'+Math.min(n,max)+' / '+max+'　·　'+gold+' 金幣</small></div><button data-claim="'+i+'" '+(n<max||claimed.includes(i)?'disabled':'class="primary"')+'>'+(claimed.includes(i)?'已領取':n<max?'進行中':'領取')+'</button></div>').join('');
  panel('釣手日誌 · '+s.gold.toLocaleString()+' 金幣',html);
  log.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>{const i=+b.dataset.claim,entry=items[i];if(!t&&daily()!==d)return book(t);if(entry[1]<entry[2]||claimed.includes(i))return;claimed.push(i);s.gold+=entry[3];render();book(t)})
- }else{
+ }else if(cloud){showCloudBoard(html)}else{
  const rows=[];for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix))){const a=read(key);if(a&&valid.test(a.name)&&a.data)rows.push(a)}
  const guest=user?read('oceanBeta119'):s;if(guest)rows.push({name:'訪客',data:guest,guest:true});
  const score=a=>[heavy(a.data),total(a.data),count(a.data)][metric];
  rows.sort((a,b)=>score(b)-score(a)||a.name.localeCompare(b.name));
- html+='<small>僅比較此瀏覽器的角色及訪客紀錄。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>';
+ html+='<small>此處僅顯示本機紀錄。請使用雲端登入查看其他玩家的排名。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>';
  let pos=0;html+=rows.map((a,i)=>{if(!i||score(a)!==score(rows[i-1]))pos=i+1;return '<div class="entry '+((a.guest?!user:a.name===user?.name)?'current':'')+'"><b>'+pos+'</b>'+pic(a.gender)+'<span class="grow">'+a.name+'</span><b>'+score(a)+[' kg',' 尾',' 種'][metric]+'</b></div>'}).join('');
  panel('本機排行榜',html);log.querySelectorAll('[data-score]').forEach(b=>b.onclick=()=>{metric=+b.dataset.score;book(2)})
  }
