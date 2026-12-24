@@ -377,7 +377,11 @@ const rainbowRun=(()=>{
  function start(){
   clearInterval(timer);delete s.rainbow125;started=true;shown=0;tick();timer=setInterval(tick,1000)
  }
- return {start,here}
+ function noticeTime(){
+  const now=Date.now();active(now);
+  return slots.some(e=>now>=e.start&&now<e.end+15000)
+ }
+ return {start,here,noticeTime}
 })();
 function weightedFish105(){let pool=pool119(s.region,s.zone),preferred=baitTargets105[s.active104]||[],bonus=rainbowRun.here(),weights=pool.map(n=>(preferred.includes(n)?3:1)*(n===bonus?3:1)),r=Math.random()*weights.reduce((a,b)=>a+b,0);return pool.find((n,i)=>(r-=weights[i])<0)||pool[0]}
 </script><script>function drawFloat106(g,x,y,t){g.save();g.translate(x,y);g.scale(1.32,1.32);let w=[3.7,2,4.3,3.5,2.4][t],h=[4.5,7,4.8,5.5,8][t];if(t===3){g.shadowColor='#8dff28';g.shadowBlur=8}g.strokeStyle='#14283b';g.lineWidth=1;g.fillStyle=['#ff4237','#ff5033','#ff8d22','#a9ff36','#ffd54a'][t];g.beginPath();g.ellipse(0,0,w,h,0,0,Math.PI*2);g.fill();g.stroke();g.save();g.clip();g.fillStyle=t===0?'#fff':t===3?'#e9ffb8':'#173454';g.fillRect(-w,0,w*2,h);g.fillStyle='#ffe79c';g.fillRect(-w,-1,w*2,1.5);g.restore();g.strokeStyle='#eaf4ff';g.beginPath();g.moveTo(0,-h);g.lineTo(0,-h-3);g.stroke();g.restore()}
@@ -1314,7 +1318,7 @@ function identity(){
 const originalRender=render;render=function(){originalRender();identity()};
 function start(data,account){
  user=account;s=data;normalizeRod125(s);if(!(s.lv>=[1,10,30][s.zone]))s.zone=0;selected=s.region;selectedZone=s.zone;eqKey107='';auto=held=false;state='idle';notice104='';region101=-1;tab104=0;
- window.oceanLoginSound.exit();gate.close();document.documentElement.classList.remove('signIn');home87();daily();render();say('準備拋竿');rainbowRun.start();
+ window.oceanLoginSound.exit();gate.close();document.documentElement.classList.remove('signIn');home87();daily();render();say('準備拋竿');rainbowRun.start();cheers125.start();
 }
 async function verify(password,salt){
  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
@@ -1491,7 +1495,47 @@ settings=function(){
  b.onclick=()=>{$('modal').close();profile()};content.append(b)
 };
 const origCast=castLine;castLine=function(){const before=state;origCast();if(before==='idle'&&state==='wait'){daily().casts++;save()}};
-const origFinish=finish;finish=function(ok){if(ok&&!isTrash){const d=daily();d.fish++;if(!d.places.includes(s.region))d.places.push(s.region)}origFinish(ok)};
+const cheers125=(()=>{
+ const bar=document.createElement('div');
+ bar.id='catchCheers';bar.setAttribute('role','status');bar.setAttribute('popover','manual');bar.hidden=true;
+ document.body.append(bar);
+ const queue=[];
+ let seen=0,busy=false,playing=false,online=false;
+ function show(){
+  if(playing||!queue.length)return;
+  playing=true;bar.textContent=queue.shift();bar.hidden=false;
+  try{bar.showPopover?.()}catch{}
+  setTimeout(()=>{
+   try{bar.hidePopover?.()}catch{}
+   bar.hidden=true;playing=false;show()
+  },5000)
+ }
+ function add(player,fish){
+  queue.push('🎉 恭喜 '+player+' 釣到炫彩'+fish+'！');
+  show()
+ }
+ async function poll(){
+  if(!online||busy||document.hidden||!rainbowRun.noticeTime())return;
+  busy=true;
+  try{
+   const rows=await api('/rest/v1/rpc/ocean_recent_catches',{},cloud?.session.access_token);
+   for(const row of rows.reverse()){
+    if(row.id<=seen)continue;
+    seen=row.id;
+    if(!row.mine&&!document.hidden)add(row.nickname,row.fish)
+   }
+  }catch{}finally{busy=false}
+ }
+ setInterval(poll,4000);
+ document.addEventListener('visibilitychange',poll);
+ return {add,start(){online=true;poll()}}
+})();
+const origFinish=finish;finish=function(ok){if(ok&&!isTrash){const d=daily();d.fish++;if(!d.places.includes(s.region))d.places.push(s.region)}
+ const bonus=ok&&!isTrash&&variant===4&&target===rainbowRun.here();
+ if(bonus&&cloud)s.schoolCatchAt=Date.now();
+ origFinish(ok);
+ if(bonus){cheers125.add(name(),target);if(cloud)flush()}
+};
 async function cloudBoard(box,kind){
  const c=cloud,unit=[' kg',' 尾',' 種',' 級'][kind];
  try{
@@ -1719,5 +1763,8 @@ identity();auth();document.documentElement.classList.add('oceanReady');
 #stage.waiting #schoolBadge{visibility:hidden}
  #progress82.rushing125 #pct82{font-weight:bold;background:#8f321b;border-radius:4px;padding-left:.4em}
  #progress82.rushing125 progress{accent-color:#ff9d45}
+ #catchCheers{position:fixed;inset:max(9.5dvh,env(safe-area-inset-top)) auto auto 50%;transform:translateX(-50%);z-index:2147483647;margin:0;box-sizing:border-box;width:max-content;max-width:93vw;padding:8px 18px;pointer-events:none;color:#fff3bb;background:linear-gradient(110deg,#063457fa,#33276afc 65%,#542360fa);border:1.5px solid #ffdc7d;border-radius:24px;box-shadow:0 3px 14px #00172c80;text-align:center;font:bold clamp(13px,2vw,20px)/1.35 system-ui;overflow-wrap:anywhere}
+ #catchCheers[hidden]{display:none!important}
+ #catchCheers::backdrop{pointer-events:none;background:none}
  .fix125 progress{flex:1;min-width:60px;accent-color:#43eac1}
 </style></body></html>
