@@ -1074,7 +1074,11 @@ dialog{max-width:calc(100vw - 20px);overscroll-behavior:contain}
 #log124 .line h2,#log124 .grow{flex:1;margin:0}
 #log124 .entry{display:flex;align-items:center;gap:10px;background:#041f40aa;border-radius:12px;padding:12px;margin:9px 0}
 #log124 .entry img{width:42px;border-radius:50%}
-#log124 .awardsNav{gap:5px}#log124 .awardsNav button{font-size:14px;padding:7px 8px;flex:auto;white-space:nowrap}#log124 .awardsNav b{display:inline-block;border-radius:12px;background:#a52e21;color:white;font-size:12px;min-width:1.5em;line-height:1.5}#log124 progress{accent-color:#38dbbc;display:block;width:100%;height:10px;margin:6px 0}
+#log124 .awardsNav{gap:5px}#log124 .awardsNav button{font-size:14px;padding:7px 8px;flex:auto;white-space:nowrap}#log124 .awardsNav b{display:inline-block;border-radius:12px;background:#a52e21;color:white;font-size:12px;min-width:1.5em;line-height:1.5}#rankForm{background:#06284a;padding:12px;border-radius:10px;margin-bottom:10px}
+ #rankForm input{box-sizing:border-box;color:#fff;background:#041c38;border:1px solid #69b7e6;border-radius:8px;margin:6px 0}
+ #rankForm small{display:block;margin-bottom:8px}
+ #rankForm span{color:#ffdf86;margin-left:8px}
+ #log124 progress{accent-color:#38dbbc;display:block;width:100%;height:10px;margin:6px 0}
 #log124 .fishgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px;margin-top:10px}
 #log124 .fishgrid button{position:relative;padding:6px;font-size:14px;line-height:1.55}
 #log124 .fishgrid button[aria-pressed=true] small{color:#133351}
@@ -1348,12 +1352,12 @@ function auth(create=false,transfer=false){
   }
   const session=await signIn(n,password);
   const c={session,name:n,version:0,note:'已同步至雲端'};
-  const [row]=await api('/rest/v1/ocean_beta_saves?select=player_name,gender,progress,revision',null,session.access_token);
+  const [row]=await api('/rest/v1/ocean_beta_saves?select=player_name,gender,progress,revision,leaderboard_name',null,session.access_token);
   if(row){
    if(createCloud){err.textContent='已有雲端進度，請重新登入';return}
    if(!valid.test(row.player_name)||row.player_name.toLowerCase()!==n.toLowerCase())throw Error('invalid player');
    record={name:row.player_name,gender:row.gender,data:row.progress};
-   c.version=row.revision;
+   c.version=row.revision;c.nickname=row.leaderboard_name||'';
   }else{
    if(!createCloud){
     const backup=read(key);
@@ -1451,6 +1455,7 @@ async function cloudBoard(box,kind){
   hint.textContent=c.next?'尚未同步，以下為已上傳的成績。':rows.length<2?'目前只有你的雲端紀錄，其他玩家同步後就會出現在這裡。':'顯示前 100 名和你的名次，同分並列。';
   box.append(hint);
   for(const row of rows){
+   if(row.mine)c.nickname=row.nickname.startsWith('釣手#')?'':row.nickname;
    const line=document.createElement('div');line.className='entry'+(row.mine?' current':'');
    const rank=document.createElement('b'),player=document.createElement('span'),value=document.createElement('b');
    rank.textContent=String(row.place);player.className='grow';player.style.overflowWrap='anywhere';
@@ -1461,23 +1466,34 @@ async function cloudBoard(box,kind){
  }catch(e){box.textContent=c.conflict?'雲端進度已更新，請重新登入。':'暫時無法讀取排行榜，請檢查網路並重新整理。'}
 }
 function showCloudBoard(html){
- html+='<small>雲端玩家可看到你的公開暱稱和成績。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種','玩家等級'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>'+
- '<div class="line"><button id="nickBtn">設定公開暱稱</button><button id="boardReload">重新整理</button></div>'+
- '<form id="rankForm" hidden><label>公開暱稱<input maxlength="12" placeholder="留空使用釣手代號" style="padding:7px;width:100%;font-size:16px"></label><small>2–12 個中文字、英數或底線，請勿填入帳號或個資。</small><button class="primary">儲存</button><span role="status"></span></form><div id="boardList" aria-live="polite">讀取成績中…</div>';
+ html+='<small>排行榜公開顯示暱稱與成績，改名不影響登入帳號。</small><div class="line">'+['最重單尾','累計魚獲','收集魚種','玩家等級'].map((x,i)=>'<button data-score="'+i+'" aria-pressed="'+(i===metric)+'">'+x+'</button>').join('')+'</div>'+
+ '<div class="line"><button id="nickBtn">更改排行榜暱稱</button><button id="boardReload">重新整理</button></div>'+
+ '<form id="rankForm" hidden><label>公開暱稱<input autocomplete="off" maxlength="12" placeholder="留空使用釣手代號" style="padding:7px;width:100%;font-size:16px"></label><small>2～12 個中文字、英數或底線。全服不可重名，英文不分大小寫。留空恢復釣手代號。</small><button class="primary">儲存</button><span role="status"></span></form><div id="boardList" aria-live="polite">讀取成績中…</div>';
  panel('雲端排行榜',html);
  log.querySelectorAll('[data-score]').forEach(b=>b.onclick=()=>{metric=+b.dataset.score;book(2)});
  $('boardReload').onclick=()=>book(2);
  const f=$('rankForm'),input=f.querySelector('input'),status=f.querySelector('span');
- $('nickBtn').onclick=()=>{f.hidden=!f.hidden;if(!f.hidden){input.value=s.rankingName||'';input.focus()}};
+ $('nickBtn').onclick=()=>{f.hidden=!f.hidden;if(!f.hidden){input.value=cloud.nickname||'';input.focus()}};
  f.onsubmit=async e=>{
-  e.preventDefault();const nick=input.value.trim();
-  if(nick&&(!valid.test(nick)||nick.toLowerCase()===user.name.toLowerCase())){status.textContent='請使用符合格式且與帳號不同的暱稱。';return}
-  if(cloud.conflict){status.textContent='請重新登入。';return}
-  f.querySelector('button').disabled=true;status.textContent='同步中…';
-  if(nick)s.rankingName=nick;else delete s.rankingName;
-  save();
-  if(await flush()){if(f.isConnected&&log.open)book(2)}
-  else{status.textContent='同步未完成，請稍後重試。';f.querySelector('button').disabled=false}
+  e.preventDefault();
+  const button=f.querySelector('button'),c=cloud,nick=input.value.trim();
+  if(button.disabled)return;
+  if(nick&&(!/^[a-zA-Z0-9_一-鿿㐀-䶿]{2,12}$/.test(nick)||nick==='訪客'||nick.toLowerCase()===user.name.toLowerCase())){
+   status.textContent='請輸入 2～12 字，不能用登入帳號或「訪客」。';return
+  }
+  if(c.conflict){status.textContent='請重新登入。';return}
+  button.disabled=input.disabled=true;status.textContent='正在儲存…';
+  try{
+   if(c.running)await c.running;
+   if(c.conflict||cloud!==c)throw Error('conflict');
+   if(c.session.expires_at<Date.now()/1000+90)c.session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:c.session.refresh_token});
+   const saved=await api('/rest/v1/rpc/ocean_set_nickname',{p_nickname:nick},c.session.access_token);
+   if(saved!==nick)throw Error('unexpected');
+   c.nickname=nick;
+   if(log.open&&tab===2&&mode==='book')book(2)
+  }catch(error){
+   status.textContent=error.message==='nickname_taken'?'這個暱稱已有人使用，請換一個。':error.message==='nickname_invalid'?'這個暱稱不能使用，請換一個。':'無法確認改名結果，請重新整理排行榜。';
+  }finally{button.disabled=input.disabled=false}
  };
  cloudBoard($('boardList'),metric)
 }
