@@ -612,6 +612,9 @@ dialog{max-width:calc(100vw - 20px);overscroll-behavior:contain}
 #gate124 .primary,#log124 .primary,#gate124 [aria-pressed=true],#log124 [aria-pressed=true]{background:linear-gradient(#ffe795,#ffbf47);border-color:#ffe7ac;color:#37250c;font-weight:800}
 #gate124 input:not([type=radio]):not([type=checkbox]){display:block;font:16px system-ui;width:100%;padding:11px;border:1px solid #5896c2;background:#041f3d;color:white;border-radius:9px;margin:4px 0 12px}
 #gate124 label{font-size:14px}
+#gate124 .remember{display:flex;align-items:center;gap:7px;cursor:pointer;min-height:28px}
+#gate124 .remember input{width:18px;height:18px;margin:0}
+@media(max-height:420px){#gate124 form:has(.remember) input:not([type=checkbox]){padding:6px;margin:2px 0 5px}#gate124 form:has(.remember) .wide{margin:3px 0}}
 #gate124 .faces{display:flex;justify-content:center;gap:18px;margin:12px 0}
 #gate124 .faces label{flex:1;display:grid;justify-items:center;gap:5px;background:#08264788;padding:8px;border:2px solid transparent;border-radius:14px;cursor:pointer}
 #gate124 .faces label:has(:checked){border-color:#ffd977;background:#155182}
@@ -677,8 +680,25 @@ function auth(create=false){
  reg=create;
  gate.innerHTML='<h2>海物語 · '+(reg?'建立角色':'釣手登入')+'</h2><form><section><div class="line"><button type="button" aria-pressed="'+!reg+'">登入</button><button type="button" aria-pressed="'+reg+'">註冊</button></div>'+
  (reg?'<div class="faces">'+['男生','女生'].map((v,i)=>'<label>'+pic(i)+'<span><input type="radio" name="gender" value="'+i+'" required> '+v+'</span></label>').join('')+'</div><label><input name="copy" type="checkbox"> 複製訪客進度到新帳號</label>':'<div class="faces">'+faces.map((f,i)=>pic(i)).join('')+'</div>')+
- '<small>僅限本機瀏覽器，清除網站資料會遺失存檔。請使用專屬測試密碼。</small></section><section><label>帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="2–12 個中文字、英數或底線"></label><label>密碼<input required name="pw" type="password" autocomplete="'+(reg?'new':'current')+'-password" minlength="8" maxlength="128" placeholder="至少 8 個字元"></label><div role="alert"></div><button class="primary wide" type="submit">'+(reg?'建立並進入遊戲':'登入遊戲')+'</button><button type="button" class="wide">以訪客繼續</button></section></form>';
+ '<small>僅限本機瀏覽器，清除網站資料會遺失存檔。請使用專屬測試密碼。</small></section><section><label>帳號<input required name="player" autocomplete="username" maxlength="12" placeholder="2–12 個中文字、英數或底線"></label><label>密碼<input required name="pw" type="password" autocomplete="'+(reg?'new':'current')+'-password" minlength="8" maxlength="128" placeholder="至少 8 個字元"></label>'+
+ (reg?'':'<label class="remember"><input type="checkbox" name="remember" aria-describedby="rememberHint">記住帳號密碼</label><small id="rememberHint">密碼由瀏覽器管理，請勿在共用裝置勾選。</small>')+
+ '<div role="alert"></div><button class="primary wide" type="submit">'+(reg?'建立並進入遊戲':'登入遊戲')+'</button><button type="button" class="wide">以訪客繼續</button></section></form>';
  const form=gate.querySelector('form'),buttons=form.querySelectorAll('button'),err=form.querySelector('[role=alert]');
+ const rememberKey='oceanStory.beta.rememberedPlayer';
+ if(!reg){
+  const {remember,player}=form.elements;
+  try{
+   const saved=localStorage.getItem(rememberKey);
+   if(saved && valid.test(saved) && localStorage.getItem(prefix+saved.toLowerCase())){
+    player.value=saved;remember.checked=true
+   }
+  }catch{}
+  remember.onchange=()=>{
+   if(!remember.checked){
+    try{localStorage.removeItem(rememberKey)}catch{err.textContent='無法清除記住的帳號'}
+   }
+  };
+ }
  buttons[0].onclick=()=>auth(false);buttons[1].onclick=()=>auth(true);buttons[3].onclick=()=>start(s,null);
  form.onsubmit=async e=>{
  e.preventDefault();if(busy)return;const fields=new FormData(form),n=fields.get('player').trim(),key=prefix+n.toLowerCase();
@@ -692,7 +712,16 @@ function auth(create=false){
  if(read(key)){err.textContent='帳號已存在';return}
  record={name:n,gender:Number(fields.get('gender')),salt,hash,data:fields.has('copy')?structuredClone(s):fresh()};localStorage.setItem(key,JSON.stringify(record))
  }else if(!record||hash!==record.hash){err.textContent='本機帳號不存在或密碼不正確';return}
- const {data,...info}=record;form.reset();start(data,info);gate.replaceChildren()
+ if(!reg && form.elements.remember.checked){
+  try{localStorage.setItem(rememberKey,record.name)}catch{}
+  try{
+   if(window.PasswordCredential && navigator.credentials?.store){
+    const credential=new PasswordCredential({id:record.name,password:fields.get('pw')});
+    navigator.credentials.store(credential).catch(()=>{});
+   }
+  }catch{}
+ }
+ const {data,...info}=record;start(data,info);gate.replaceChildren()
  }catch(e){err.textContent='登入失敗，請使用支援儲存功能的 HTTPS 瀏覽器。'}
  finally{busy=false;buttons.forEach(b=>b.disabled=false)}
  };
